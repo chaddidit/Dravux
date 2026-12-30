@@ -18,15 +18,16 @@
 `scope.conformance_target` is `WCAG22-A`, `WCAG22-AA`, or `WCAG22-AAA`, and is `WCAG22-AA` when omitted. Each target includes the levels below it.
 
 - A normative finding carries `standard.level` (`A`, `AA`, or `AAA`), and the level must match the criterion.
+- Any WCAG failure at or below the target must be `NORMATIVE`, whatever its severity. `ADVISORY` is for barriers above the target and for advice that cites no WCAG criterion.
 - A criterion above the target is `ADVISORY`, so it cannot cause `FAIL` or `VERIFIED FAIL`.
-- `VERIFIED PASS` contains no normative finding. It may carry advisory findings, including ones above the target.
+- `VERIFIED PASS` contains no normative finding. It may carry advice above the target. The validator refuses it while any finding cites a criterion inside the target and is not `VERIFIED`, whatever the classification or the name of the standard.
 
 ## Invariants
 
 1. Never infer `VERIFIED PASS` from automated `PASS`, and never map `ERROR` to `VERIFIED PASS`.
 2. Advisory findings alone never cause `FAIL` or `VERIFIED FAIL`.
 3. `VERIFIED FAIL` needs at least one `OPEN` normative finding with reproducible evidence.
-4. `VERIFIED PASS` needs every declared manual check completed and the minimum set for the input type in [manual-checks.md](manual-checks.md). `SCREENSHOT` input can never reach it.
+4. `VERIFIED PASS` needs every declared manual check completed and the minimum set for the input type in [manual-checks.md](manual-checks.md). Its `evidence_log` holds at least one item that is neither `SCREENSHOT` nor `MANUAL_OBSERVATION`. `SCREENSHOT` input can never reach it.
 5. Automated `PASS` with a normative finding, or `ERROR`, can end `VERIFIED FAIL` only when a completed manual check supplies `MANUAL_OBSERVATION` evidence in that finding. The automated result does not change.
 6. `ERROR` needs at least one structured error. `UNSUPPORTED` input always returns `ERROR | INCOMPLETE`.
 7. `NOT APPLICABLE` needs automated `ERROR`, `scope.applicability_reason`, only `NOT_APPLICABLE` error codes, and no findings. A crash, uncertainty, or missing evidence stays `INCOMPLETE`.

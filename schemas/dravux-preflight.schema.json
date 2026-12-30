@@ -28,7 +28,7 @@
         "provider": {"$ref": "#/$defs/safeString"},
         "product": {"$ref": "#/$defs/safeString"},
         "mode": {"$ref": "#/$defs/safeString"},
-        "session_id": {"allOf": [{"$ref": "#/$defs/safeString"}, {"pattern": "^[^\\s\\ufeff](.*[^\\s\\ufeff])?$"}]}
+        "session_id": {"allOf": [{"$ref": "#/$defs/safeString"}, {"pattern": "^[^\\s\\u0000-\\u0020\\u007f-\\u00a0\\u00ad\\u0600-\\u0605\\u061c\\u06dd\\u070f\\u115f\\u1160\\u1680\\u180e\\u2000-\\u200f\\u2028-\\u202f\\u205f-\\u206f\\u2800\\u3000\\u3164\\ue000-\\uf8ff\\ufeff\\uffa0\\ufff0-\\ufffb]+$"}]}
       }
     },
     "target": {

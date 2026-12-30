@@ -63,8 +63,10 @@ to ship.
   directories are accepted only when owned by the user, in their primary group, with no other account in
   `getgrgid().gr_mem` and no other account using that group as its primary group. The superuser does not
   count as another account, because it can already write anywhere. World-writable directories are always
-  refused. On macOS, `staff` normally fails that check, because every local account uses it as its
-  primary group. Installed files and folders must be user-owned and have no setuid, setgid, or sticky bits.
+  refused. On macOS, a group-writable folder in `staff` is accepted only while no other non-root account
+  has `staff` as its primary group; a second local account normally does, and then the folder is refused.
+  Setup, `verify`, and `doctor` all refuse a setuid, setgid, or sticky bit on the platform folder, the
+  `skills` folder, and everything installed below them. Installed files and folders must be user-owned.
 - On Windows, setup refuses a project or install folder that is a reparse point (a symlink, junction, or
   mount point), device and UNC paths, and names that end in a dot or space. It checks each open folder's
   real path and relies on that folder's own Windows permissions; it does not read or change access control
@@ -98,6 +100,11 @@ to ship.
   already write to the parent folder could swap in an empty folder in that instant; a refusal then
   removes only that empty folder, never a folder with contents. POSIX offers no way to close this
   window.
+- **A directory service can hide accounts from the group check.** Setup looks for other accounts in a
+  group with `pwd.getpwall()`. A directory service such as LDAP or `sssd` can be set not to list its
+  accounts (`enumerate = false`). Setup then cannot see an account that shares your primary group, and
+  can accept a group-writable folder which that account can change. On a computer with network accounts,
+  run `chmod g-w` on `.claude`, `.agents`, and their `skills` folders before setup.
 - **"Filled in" follows the running Python's Unicode tables.** A text field made only of
   characters newer than that Python's Unicode version (for example a new emoji on Python 3.10)
   is treated as unassigned and refused; newer Pythons accept it.

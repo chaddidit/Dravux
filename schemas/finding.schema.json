@@ -87,7 +87,10 @@
       "properties": {
         "name": {"$ref": "#/$defs/safeString"},
         "version": {"$ref": "#/$defs/safeString"},
-        "success_criterion": {"$ref": "#/$defs/safeString"},
+        "success_criterion": {
+          "$comment": "WCAG 2.2 removed 4.1.1 Parsing, so no standard may cite it.",
+          "allOf": [{"$ref": "#/$defs/safeString"}, {"not": {"pattern": "^\\s*4\\.1\\.1(?!\\.?[0-9])"}}]
+        },
         "level": {"enum": ["A", "AA", "AAA"]},
         "url": {"type": "string", "format": "uri", "pattern": "^https?://[A-Za-z0-9.-]+(?::[0-9]+)?(?:[/?#][^\\s]*)?$"}
       }

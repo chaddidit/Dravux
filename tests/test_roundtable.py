@@ -89,7 +89,7 @@ class RoundtableTests(unittest.TestCase):
                 self.setUp()
                 value = review()
                 value["reviewer"]["session_id"] = padded
-                self.assertProblem(value, "roundtable.reviewer.session_id must not start or end with a space")
+                self.assertProblem(value, "roundtable.reviewer.session_id must not contain a space")
                 self.assertProblem(value, differ)
                 # The auditor's own ID gets the same rule, in the envelope and in a preflight by itself.
                 self.preflight["surface"]["session_id"] = padded
@@ -97,17 +97,35 @@ class RoundtableTests(unittest.TestCase):
                 self.assertProblem(value, differ)
                 envelope = template()
                 envelope["preflight"]["surface"]["session_id"] = padded
-                rule = "preflight.surface.session_id must not start or end with a space"
+                rule = "preflight.surface.session_id must not contain a space"
                 self.assertTrue(any(rule in error for error in run.validate_preflight(envelope["preflight"])))
                 self.assertTrue(run.validate_run(envelope))
-        # The IDs are opaque: case and inner spaces still count.
+        # The IDs are opaque: case still counts.
         self.setUp()
-        for other in ("Primary-1", "primary 1"):
-            value = review()
-            value["reviewer"]["session_id"] = other
-            self.assertEqual(self.errors(value), [])
+        value = review()
+        value["reviewer"]["session_id"] = "Primary-1"
+        self.assertEqual(self.errors(value), [])
 
-    def test_schemas_refuse_padded_session_ids(self):
+    def test_invisible_and_compatibility_characters_cannot_spoof_a_second_session(self):
+        differ = "session_id must differ from preflight.surface.session_id"
+        rule = "session_id must not contain a space or an invisible character"
+        for character in ("\u200b", "\u00ad", "\u00a0", "\u200d", "\u2060", "\ue000", " ", "\u3164"):
+            spoofed = f"primary{character}-1"
+            with self.subTest(character=ascii(character)):
+                value = review()
+                value["reviewer"]["session_id"] = spoofed
+                self.assertProblem(value, "roundtable.reviewer." + rule)
+                self.assertProblem(value, differ)
+                profile = template()["preflight"]
+                profile["surface"]["session_id"] = spoofed
+                self.assertTrue(any("preflight.surface." + rule in error for error in run.validate_preflight(profile)))
+        for look_alike in ("\uff50rimary-1", "primary-\u2460", "primary-\u00b9", "primary\ufe0f-1", "primary\u034f-1"):
+            with self.subTest(look_alike=ascii(look_alike)):
+                value = review()
+                value["reviewer"]["session_id"] = look_alike
+                self.assertProblem(value, differ)
+
+    def test_schemas_refuse_spaces_and_invisible_characters_in_session_ids(self):
         preflight, envelope = (
             json.loads((SKILL / "schemas" / f"dravux-{name}.schema.json").read_text(encoding="utf-8"))
             for name in ("preflight", "run")
@@ -116,12 +134,13 @@ class RoundtableTests(unittest.TestCase):
             preflight["properties"]["surface"]["properties"]["session_id"],
             envelope["$defs"]["roundtable"]["properties"]["reviewer"]["properties"]["session_id"],
         ):
-            safe, edges = node["allOf"]
+            safe, solid = node["allOf"]
             self.assertEqual(safe, {"$ref": "#/$defs/safeString"})
-            for value in ("a", "review-2", "two words"):
-                self.assertRegex(value, edges["pattern"])
-            for value in ("", " ", " a", "a ", "\u00a0a", "a\u3000", "\ufeffa"):
-                self.assertNotRegex(value, edges["pattern"])
+            for value in ("a", "review-2", "0198f3c2-7b1e-7000-8000-1f2e3d4c5b6a"):
+                self.assertRegex(value, solid["pattern"])
+            for value in ("", " ", " a", "a ", "two words", "\u00a0a", "a\u3000", "\ufeffa", "a\u200bb", "a\u00adb",
+                          "a\u200db", "a\u2060b", "a\ue000b", "a\u3164b"):
+                self.assertNotRegex(value, solid["pattern"])
 
     def test_a_reviewer_cannot_be_the_human_tester(self):
         for place in ("evidence_log", "finding"):
@@ -163,6 +182,21 @@ class RoundtableTests(unittest.TestCase):
         # Agreement cannot stand in for the human checks: claiming a pass still fails.
         envelope["report"]["final_status"] = "VERIFIED PASS"
         self.assertTrue(run.validate_run(envelope))
+
+    def test_any_recorded_dispute_blocks_verified_pass_whatever_the_outcome(self):
+        problem = "blocks VERIFIED PASS until"
+        self.report["final_status"] = "VERIFIED PASS"
+        self.assertEqual(self.errors(review(outcome="UNABLE_TO_VERIFY")), [])
+        needs_manual = [finding_review(disposition="NEEDS_MANUAL")]
+        self.assertEqual(self.errors(review(outcome="UNABLE_TO_VERIFY", finding_reviews=needs_manual)), [])
+        self.assertProblem(review(outcome="UNABLE_TO_VERIFY", disagreements=[disagreement()]), problem)
+        for disposition in ("DISPUTE_EVIDENCE", "DISPUTE_CRITERION", "DISPUTE_SEVERITY"):
+            with self.subTest(disposition=disposition):
+                self.report["final_status"] = "VERIFIED PASS"
+                value = review(outcome="UNABLE_TO_VERIFY", finding_reviews=[finding_review(disposition=disposition)])
+                self.assertProblem(value, problem)
+                self.report["final_status"] = "INCOMPLETE"
+                self.assertEqual(self.errors(value), [])
 
     def test_malformed_blocks_are_reported_without_a_crash(self):
         for value in ({}, [], "AGREE", 4, True):

@@ -665,6 +665,44 @@ class InstallSafetyTests(InstallerCase):
                         self.assertIn(f"chmod {change} {shlex.quote(str(target))}", result.err)
                         self.assertFalse((root / folder / "skills" / "dravux").exists())
 
+    def test_setup_and_verify_share_one_rule_for_special_bits_on_parents(self):
+        make_parents(self.skills)
+        # Report the bits through lstat and fstat: some macOS volumes drop them after a successful chmod.
+        for target in (self.skills.parent, self.skills):
+            mode = target.lstat().st_mode
+            for bit, change in ((stat.S_ISUID, "u-s"), (stat.S_ISGID, "g-s"), (stat.S_ISVTX, "o-t")):
+                with self.subTest(target=target.name, change=change), altered(target, st_mode=mode | bit):
+                    result = self.install()
+                    self.assertCode(result, 4)
+                    self.assertIn("setuid, setgid or sticky", result.err)
+                    self.assertIn(f"chmod {change} {shlex.quote(str(target))}", result.err)
+                    self.assertEqual(list(self.skills.iterdir()), [])
+        self.assertCode(self.install(), 0)
+        for target in (self.skills.parent, self.skills):
+            with self.subTest(verify=target.name), altered(target, st_mode=target.lstat().st_mode | stat.S_ISGID):
+                result = self.verify()
+                self.assertCode(result, 5)
+                self.assertIn(f"chmod g-s {shlex.quote(str(target))}", result.err)
+                result = self.quick("doctor", "--project-dir", self.project)
+                self.assertCode(result, 5)
+                self.assertIn(f"chmod g-s {shlex.quote(str(target))}", result.out)
+
+    def test_a_setgid_project_still_installs_and_verifies(self):
+        real = os.mkdir
+
+        def inheriting_mkdir(path, mode=0o777, *, dir_fd=None):
+            """Linux gives a new folder the setgid bit of the folder that holds it; macOS does not."""
+            real(path, mode, dir_fd=dir_fd)
+            if os.stat(os.path.dirname(path) or ".", dir_fd=dir_fd).st_mode & stat.S_ISGID:
+                os.chmod(path, mode | stat.S_ISGID, dir_fd=dir_fd)
+
+        self.project.chmod(0o2755)
+        with mock.patch.object(os, "mkdir", inheriting_mkdir):
+            self.assertCode(self.install(), 0)
+        self.assertCode(self.verify(), 0)
+        for parent in (self.skills.parent, self.skills):
+            self.assertEqual(stat.S_IMODE(parent.stat().st_mode), 0o700)
+
     # --- Copy and publication ---
 
     def test_modes_do_not_depend_on_the_umask(self):
@@ -882,6 +920,20 @@ class InstallSafetyTests(InstallerCase):
         result = self.verify()
         self.assertCode(result, 5)
         self.assertIn("symlink or special file", result.err)
+
+    @unittest.skipIf(hasattr(os, "geteuid") and os.geteuid() == 0, "root can read every file")
+    def test_an_unreadable_installed_file_is_a_planned_refusal(self):
+        self.assertCode(self.install(), 0)
+        hidden = self.skills / "dravux" / "references" / "manual-checks.md"
+        hidden.chmod(0o000)
+        result = self.verify()
+        self.assertCode(result, 5)
+        self.assertIn("FAIL: Could not read every file", result.err)
+        self.assertIn("manual-checks.md", result.err)
+        result = self.quick("doctor", "--project-dir", self.project)
+        self.assertCode(result, 5)
+        self.assertIn("PROBLEM: ", result.out)
+        self.assertIn("RESULT: 1 installed copy or copies need attention", result.out)
 
     def test_verify_refuses_unsafe_or_aliased_parents(self):
         self.assertCode(self.install(), 0)

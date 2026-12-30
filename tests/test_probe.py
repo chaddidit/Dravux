@@ -2,6 +2,7 @@ import json
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
 from pathlib import Path
 
@@ -41,7 +42,7 @@ class ProbeTests(unittest.TestCase):
         self.assertEqual(criteria(svg_title), ["2.4.2"], "an SVG title does not title the page")
 
     def test_viewport_zoom_limits(self):
-        for content in ("user-scalable=no", "width=device-width, user-scalable=0", "maximum-scale=1.0", "maximum-scale=1.9"):
+        for content in ("user-scalable=no", "user-scalable=false", "width=device-width, user-scalable=0", "maximum-scale=1.0", "maximum-scale=1.9"):
             with self.subTest(content=content):
                 self.assertEqual(page(f'<meta name="viewport" content="{content}">'), ["1.4.4"])
         for content in ("maximum-scale=2", "maximum-scale=5, user-scalable=yes", "maximum-scale=."):
@@ -131,6 +132,32 @@ class ProbeTests(unittest.TestCase):
         leads = probe_source(source, ".html")["leads"]
         self.assertEqual([(lead["line"], lead["criterion"], lead["level"]) for lead in leads],
                          [(7, "1.1.1 Non-text Content", "A")])
+
+    def test_uppercase_html_gives_the_same_leads_and_jsx_keeps_its_case(self):
+        source = ("<HTML><HEAD><TITLE>Shop</TITLE><META NAME=viewport CONTENT='user-scalable=no'></HEAD><BODY>"
+                  "<IMG SRC=a.png><DIV ONCLICK='go()'>Menu</DIV><LABEL>Name <INPUT></LABEL><INPUT NAME=q>"
+                  "<DIALOG ID=d></DIALOG></BODY></HTML>")
+        for suffix in (".html", ".htm"):
+            with self.subTest(suffix=suffix):
+                self.assertEqual(criteria(source, suffix), ["3.1.1", "1.4.4", "1.1.1", "2.1.1", "4.1.2", "3.3.2"])
+                self.assertEqual(probe_source(source, suffix), probe_source(source.lower(), suffix))
+        self.assertEqual(criteria("<Img src='a.png' /><Input name='q' />", ".jsx"), [], "these are components")
+
+    def test_hostile_input_takes_linear_time(self):
+        size = 100_000
+        repeated = {
+            ".css": ("a", "a{", "}", "/*", "/* */", "a{outline:none}", "a{outline "),
+            ".html": ("<!--", "<script>", "<script ", "<style>", "<script></script ", "<style></style>", "<title ",
+                      "<title>", "<svg>", "<svg></svg ", "<img>\n", "addEventListener('paste'", "<div class='"),
+            ".jsx": ("{/*", "<!--{/*", "<a {", "<script>{/*"),
+        }
+        sources = [(suffix, piece * (size // len(piece))) for suffix, pieces in repeated.items() for piece in pieces]
+        sources += [(".html", f"<title>x</title>{opener}" + "x" * size) for opener in ("<!--", "<script>", "<style>")]
+        for suffix, source in sources:
+            with self.subTest(suffix=suffix, source=source[:24]):
+                started = time.process_time()
+                probe_source(source, suffix)
+                self.assertLess(time.process_time() - started, 0.5)
 
     def test_malformed_markup_ends_quickly(self):
         for source in ("<a {" * 20_000, "<div class='" + "x" * 200_000, "<" * 100_000, "{" * 100_000):

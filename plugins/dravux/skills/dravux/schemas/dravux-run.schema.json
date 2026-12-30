@@ -144,14 +144,28 @@
       }
     },
     {
-      "$comment": "A disagreeing reviewer blocks VERIFIED PASS. Agreement never upgrades a verdict.",
+      "$comment": "A disagreeing reviewer, a recorded disagreement, or a disputed finding blocks VERIFIED PASS. Agreement never upgrades a verdict.",
       "if": {
         "required": ["roundtable"],
         "properties": {
           "roundtable": {
             "type": "object",
-            "required": ["outcome"],
-            "properties": {"outcome": {"enum": ["DISAGREE", "PARTIAL_DISAGREE"]}}
+            "anyOf": [
+              {"required": ["outcome"], "properties": {"outcome": {"enum": ["DISAGREE", "PARTIAL_DISAGREE"]}}},
+              {"required": ["disagreements"], "properties": {"disagreements": {"type": "array", "minItems": 1}}},
+              {
+                "required": ["finding_reviews"],
+                "properties": {
+                  "finding_reviews": {
+                    "type": "array",
+                    "contains": {
+                      "required": ["disposition"],
+                      "properties": {"disposition": {"enum": ["DISPUTE_EVIDENCE", "DISPUTE_CRITERION", "DISPUTE_SEVERITY"]}}
+                    }
+                  }
+                }
+              }
+            ]
           }
         }
       },
@@ -184,7 +198,7 @@
             "provider": {"$ref": "#/$defs/safeString"},
             "model": {"$ref": "#/$defs/safeString"},
             "surface": {"$ref": "#/$defs/safeString"},
-            "session_id": {"allOf": [{"$ref": "#/$defs/safeString"}, {"pattern": "^[^\\s\\ufeff](.*[^\\s\\ufeff])?$"}]}
+            "session_id": {"allOf": [{"$ref": "#/$defs/safeString"}, {"pattern": "^[^\\s\\u0000-\\u0020\\u007f-\\u00a0\\u00ad\\u0600-\\u0605\\u061c\\u06dd\\u070f\\u115f\\u1160\\u1680\\u180e\\u2000-\\u200f\\u2028-\\u202f\\u205f-\\u206f\\u2800\\u3000\\u3164\\ue000-\\uf8ff\\ufeff\\uffa0\\ufff0-\\ufffb]+$"}]}
           }
         },
         "reviewed_at": {"type": "string", "format": "date-time"},

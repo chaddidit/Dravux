@@ -62,6 +62,14 @@ def passing(input_type="SOURCE_CODE", checks=("keyboard-navigation", "screen-rea
     return report
 
 
+def advisory(criterion, **changes):
+    """A complete open ADVISORY finding that cites one WCAG criterion."""
+    finding = copy.deepcopy(fixture("failing/known-fail.json")["findings"][0])
+    finding.update({"finding_id": "DRV-ADVICE-001", "classification": "ADVISORY", "status": "OPEN", **changes})
+    cite(finding, criterion)
+    return finding
+
+
 class ReportCase(unittest.TestCase):
     def assertProblem(self, report, text):
         errors = contract.validate_report(report)
@@ -123,6 +131,14 @@ class RegistryTests(ReportCase):
                     report["findings"][0]["standard"].update(
                         success_criterion=name, level="A", url="https://www.w3.org/TR/WCAG22/#parsing")
                     self.assertProblem(report, contract.OBSOLETE_PARSING_DIAGNOSTIC)
+        for name, version in (("WCAG", "2.2"), ("Web Content Accessibility Guidelines", "2.1"), ("House rules", "7")):
+            with self.subTest(standard=name, version=version):
+                report = fixture("ambiguous/advisory-only.json")
+                self.assertEqual(contract.validate_report(report), [])
+                report["findings"][0]["standard"] = {
+                    "name": name, "version": version, "success_criterion": "4.1.1 Parsing",
+                    "url": "https://www.w3.org/TR/WCAG21/#parsing"}
+                self.assertProblem(report, contract.OBSOLETE_PARSING_DIAGNOSTIC)
         self.assertIn("1.3.1", contract.OBSOLETE_PARSING_DIAGNOSTIC)
         self.assertIn("4.1.2", contract.OBSOLETE_PARSING_DIAGNOSTIC)
 
@@ -160,6 +176,42 @@ class ConformanceTargetTests(ReportCase):
         self.assertEqual(contract.validate_report(report), [])
         report["automated_result"], report["final_status"] = "FAIL", "VERIFIED FAIL"
         self.assertProblem(report, "VERIFIED FAIL requires reproducible normative evidence")
+
+    def test_an_in_target_failure_filed_as_advice_blocks_verified_pass(self):
+        problem = "VERIFIED PASS cannot leave a WCAG failure inside scope.conformance_target unresolved"
+        report = fixture("passing/known-pass.json")
+        self.assertEqual(contract.validate_report(report), [])
+        report["findings"] = [advisory("1.1.1 Non-text Content", severity="CRITICAL")]
+        self.assertEqual(report["findings"][0]["standard"]["level"], "A")
+        self.assertProblem(report, problem)
+        # Neither the standard's name nor a loose spelling of the criterion hides the citation.
+        for changes in ({"name": "WCAG"}, {"name": "House rules", "version": "7"},
+                        {"name": "WCAG", "success_criterion": "1.1.1"},
+                        {"name": "WCAG", "success_criterion": "WCAG 2.2 SC 1.1.1 non-text content"},
+                        {"name": "WCAG", "success_criterion": "Success Criterion 1.1.1: Non-text Content"}):
+            with self.subTest(standard=changes):
+                report["findings"] = [advisory("1.1.1 Non-text Content")]
+                report["findings"][0]["standard"].update(changes)
+                self.assertProblem(report, problem)
+        # A repair that nobody has confirmed is still unresolved.
+        report["findings"] = [advisory("1.1.1 Non-text Content", status="REPAIRED")]
+        self.assertProblem(report, problem)
+        report["findings"] = [advisory("1.1.1 Non-text Content", status="VERIFIED")]
+        self.assertEqual(contract.validate_report(report), [])
+
+    def test_the_conformance_target_decides_which_advice_blocks_a_pass(self):
+        examples = {"A": "1.1.1 Non-text Content", "AA": "1.4.3 Contrast (Minimum)", "AAA": "1.4.6 Contrast (Enhanced)"}
+        for target, levels in contract.CONFORMANCE_TARGETS.items():
+            for level, criterion in examples.items():
+                with self.subTest(target=target, level=level):
+                    report = passing()
+                    report["scope"]["conformance_target"] = target
+                    report["findings"] = [advisory(criterion)]
+                    self.assertEqual(bool(contract.validate_report(report)), level in levels)
+        report = passing()
+        report["findings"] = [advisory("1.1.1 Non-text Content")]
+        report["findings"][0]["standard"] = None
+        self.assertEqual(contract.validate_report(report), [], "advice that cites no criterion may stay")
 
     def test_unknown_targets_and_levels_are_refused(self):
         for value in ("WCAG21-AA", "AA", "", None, ["WCAG22-AA"]):
@@ -250,6 +302,25 @@ class ManualCheckTests(ReportCase):
         self.assertProblem(report, "SCREENSHOT input cannot end VERIFIED PASS")
         report["final_status"] = "INCOMPLETE"
         self.assertEqual(contract.validate_report(report), [])
+
+    def test_a_pass_needs_target_evidence_beyond_pictures_and_people(self):
+        problem = "VERIFIED PASS requires evidence_log to hold target evidence other than"
+        for input_type in ("GITHUB_ARTIFACT", "SOURCE_CODE"):
+            for kind in ("SCREENSHOT", None):
+                with self.subTest(input_type=input_type, kind=kind):
+                    report = passing(input_type)
+                    if kind is None:
+                        del report["evidence_log"][0]
+                    else:
+                        report["evidence_log"][0]["type"] = kind
+                    self.assertProblem(report, problem)
+                    report["final_status"] = "INCOMPLETE"
+                    self.assertEqual(contract.validate_report(report), [])
+        for kind in sorted(contract.EVIDENCE_TYPES - {"SCREENSHOT", "MANUAL_OBSERVATION"}):
+            with self.subTest(kind=kind):
+                report = passing("GITHUB_ARTIFACT")
+                report["evidence_log"][0]["type"] = kind
+                self.assertEqual(contract.validate_report(report), [])
 
     def test_observation_metadata_is_optional_checked_and_never_borrowed(self):
         report = passing()

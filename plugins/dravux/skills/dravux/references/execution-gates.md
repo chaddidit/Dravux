@@ -46,7 +46,8 @@ The validator enforces these rules:
 
 - `AGREE` never upgrades a verdict. `INCOMPLETE` stays `INCOMPLETE` until a person completes the manual checks.
 - `DISAGREE` and `PARTIAL_DISAGREE` list at least one disagreement and block `VERIFIED PASS`. `AGREE` lists none and disputes no finding.
-- The reviewer's session differs from the auditor's, and the review is not earlier than the end of the audit. Session IDs are case-sensitive and carry no space at either end.
+- Any listed disagreement or `DISPUTE_` disposition blocks `VERIFIED PASS`, even when the outcome is `UNABLE_TO_VERIFY`.
+- The reviewer's session differs from the auditor's, and the review is not earlier than the end of the audit. Session IDs are case-sensitive and contain no space or invisible character. Look-alike characters, such as fullwidth letters, do not make a different ID.
 - Every finding ID exists in the report, and no finding is reviewed twice.
 - A reviewer cannot also be the tester of a `MANUAL_OBSERVATION`.
 - A `CONTRACT_ONLY` run has no Roundtable.

@@ -46,7 +46,7 @@ Acquire the target once, only after preflight is `READY`, and record the tool, t
 
 ### 4. Assemble the run envelope
 
-Fill in [run-envelope-template.json](assets/run-envelope-template.json) with the preflight, acquisition, execution, and report. Each finding needs a locator, reproduction steps, user impact, a scoped repair, and verification steps. A normative finding also needs its exact WCAG 2.2 criterion, level, and W3C link; anything above the conformance target is `ADVISORY`.
+Fill in [run-envelope-template.json](assets/run-envelope-template.json) with the preflight, acquisition, execution, and report. Each finding needs a locator, reproduction steps, user impact, a scoped repair, and verification steps. A normative finding also needs its exact WCAG 2.2 criterion, level, and W3C link. File every WCAG failure at or below the conformance target as `NORMATIVE`, never as advice; anything above the target is `ADVISORY`.
 
 Set `execution` truthfully. If the run broke, set `completed` to false, name the `failure_stage` (`ACQUISITION`, `INTERACTION`, `AUDIT_EXECUTION`, `EVIDENCE_CAPTURE`, `REPORT_ASSEMBLY`, or `TOOLING`), and end `ERROR | INCOMPLETE` with an `ACQUISITION_FAILED` or `EXECUTION_FAILED` report error.
 

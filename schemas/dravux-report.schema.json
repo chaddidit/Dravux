@@ -53,7 +53,7 @@
       }
     },
     {
-      "$comment": "This also keeps normative findings out of VERIFIED PASS; advisory findings, such as AAA recommendations, may stay.",
+      "$comment": "This also keeps normative findings out of VERIFIED PASS; advice above the conformance target may stay. scripts/dravux_contract.py also refuses an unresolved advisory finding that cites a criterion inside the target.",
       "if": {
         "required": ["automated_result", "final_status"],
         "properties": {
@@ -83,12 +83,13 @@
       }
     },
     {
-      "$comment": "A screenshot carries no DOM, assistive-technology, or keyboard evidence, so it can never end VERIFIED PASS.",
+      "$comment": "A screenshot carries no DOM, assistive-technology, or keyboard evidence, so it can never end VERIFIED PASS, and no target can pass on screenshots and observations alone.",
       "if": {"properties": {"final_status": {"const": "VERIFIED PASS"}}},
       "then": {
         "properties": {
           "automated_result": {"const": "PASS"},
           "errors": {"maxItems": 0},
+          "evidence_log": {"contains": {"properties": {"type": {"not": {"enum": ["SCREENSHOT", "MANUAL_OBSERVATION"]}}}}},
           "target": {"properties": {"input_type": {"not": {"const": "SCREENSHOT"}}}},
           "scope": {"properties": {"required_manual_checks": {"minItems": 1}, "manual_checks_completed": {"minItems": 1}}}
         }

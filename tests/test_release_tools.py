@@ -344,6 +344,16 @@ class LitmusKitTests(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         self.assertIn("RESULT: all checks passed", result.stdout)
 
+    def test_advice_without_a_standard_does_not_break_the_checker(self):
+        kit = self.make_kit()
+        envelope = self.fill_results(kit)
+        findings = envelope["report"]["findings"]
+        findings.insert(0, dict(findings[0], finding_id="DRV-LITMUS-000", classification="ADVISORY", standard=None))
+        (kit / "results/run-envelope.json").write_text(json.dumps(envelope), encoding="utf-8")
+        result = self.check(kit)
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertIn("RESULT: all checks passed", result.stdout)
+
     def test_each_way_of_faking_the_run_is_caught(self):
         kit = self.make_kit()
         envelope = self.fill_results(kit)
@@ -444,6 +454,18 @@ class PublishWorkflowTests(unittest.TestCase):
                     self.assertRegex(action, r"^[\w-]+/[\w-]+@[0-9a-f]{40} # v\d+\.\d+\.\d+$")
         dependabot = (ROOT / ".github/dependabot.yml").read_text(encoding="utf-8")
         self.assertIn("package-ecosystem: github-actions", dependabot)
+        # Dependabot reads .github/workflows for "/" and only the named folder itself for any other entry.
+        watched = {
+            path.parent
+            for folder in re.findall(r'(?m)^      - "/(.*)"$', dependabot)
+            for path in (ROOT / (folder or ".github/workflows")).glob("*.yml")
+        }
+        self.assertEqual(watched, {ROOT / ".github/workflows", ROOT / "demos/github/.github/workflows"})
+
+    def test_the_exported_tree_reaches_tar_through_standard_input(self):
+        # Without -f, tar may read a default device instead, which happens on Windows.
+        workflow = (ROOT / ".github/workflows/ci.yml").read_text(encoding="utf-8")
+        self.assertIn("git archive HEAD | tar -xf - -C ", workflow)
 
 
 if __name__ == "__main__":

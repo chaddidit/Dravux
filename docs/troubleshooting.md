@@ -132,14 +132,18 @@ to get past a refusal.
 
 A folder other accounts can write to is refused. The one exception is a folder you own whose group is
 your own private group: `getgrgid().gr_mem` lists nobody except you and root, and no other account uses
-that group as its primary group. On macOS the shared `staff` group is not private, so a
-group-writable folder in `staff` is refused.
+that group as its primary group. On macOS, a group-writable folder in the shared `staff` group is
+accepted only while no other non-root account on the Mac has `staff` as its primary group. Adding a
+second account normally ends that, and `verify` then refuses the folder too.
 
-**Fix:** run `chmod g-w <path>` on the exact folder the error names, then retry. Do not change a folder
-you do not own.
+A setuid, setgid, or sticky bit on `.claude`/`.agents` or `skills` is also refused. Folders the installer
+creates never carry one, even inside a setgid project.
 
-`verify` applies the same rules to the installed copy, and also refuses files not owned by you or
-carrying setuid, setgid, or sticky bits.
+**Fix:** run the `chmod` command the error prints, such as `chmod g-w <path>` or `chmod g-s <path>`, on
+the exact folder it names, then retry. Do not change a folder you do not own.
+
+`verify` and `doctor` apply the same rules to the installed copy, and also refuse files you do not own.
+If an installed file cannot be read, both name it and exit `5`.
 
 ## Installer refused a Windows folder
 

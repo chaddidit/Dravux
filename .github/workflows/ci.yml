@@ -47,7 +47,7 @@ jobs:
       - name: Export a clean release tree
         run: |
           mkdir -p "$RUNNER_TEMP/dravux-release"
-          git archive HEAD | tar -x -C "$RUNNER_TEMP/dravux-release"
+          git archive HEAD | tar -xf - -C "$RUNNER_TEMP/dravux-release"
 
       - name: Check derived files
         working-directory: ${{ runner.temp }}/dravux-release

@@ -23,8 +23,8 @@ from dravux_contract import (  # noqa: E402
     _parse_rfc3339_datetime,
     _is_rfc3339_datetime,
     _quoted,
-    _trimmed,
     _validate_manual_check_ids,
+    _validate_session_id,
     _validate_text_controls,
     load_json_path,
     validate_report,
@@ -268,8 +268,7 @@ def validate_preflight(profile: Any) -> List[str]:
         for key in sorted(SURFACE_REQUIRED | (SURFACE_KEYS & set(surface))):
             if not _is_nonempty_string(surface.get(key)):
                 errors.append(f"preflight.surface.{key} must be a non-empty string")
-        if surface.get("session_id") != _trimmed(surface.get("session_id")):
-            errors.append("preflight.surface.session_id must not start or end with a space or an invisible character")
+        _validate_session_id(surface.get("session_id"), "preflight.surface.session_id", errors)
 
     target = profile.get("target")
     _require_object(target, TARGET_KEYS, TARGET_KEYS, "preflight.target", errors)

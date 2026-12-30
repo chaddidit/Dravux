@@ -17,7 +17,8 @@ from dravux_contract import (  # noqa: E402
     _quoted,
     _reject_unknown,
     _require_keys,
-    _trimmed,
+    _session_key,
+    _validate_session_id,
 )
 from dravux_versions import ROUNDTABLE_REVIEW_VERSION  # noqa: E402
 
@@ -103,10 +104,9 @@ def validate_roundtable(roundtable: Any, preflight: Dict[str, Any], report: Dict
     _require_text(reviewer, sorted(REVIEWER_KEYS), "roundtable.reviewer", errors)
     surface = preflight.get("surface") if isinstance(preflight.get("surface"), dict) else {}
     session = reviewer.get("session_id")
-    if session != _trimmed(session):
-        errors.append("roundtable.reviewer.session_id must not start or end with a space or an invisible character")
-    # Session IDs are opaque and case-sensitive, but padding can never turn one session into two.
-    if "session_id" in surface and _trimmed(surface["session_id"]) == _trimmed(session):
+    _validate_session_id(session, "roundtable.reviewer.session_id", errors)
+    # Session IDs are opaque and case-sensitive, but a look-alike can never turn one session into two.
+    if "session_id" in surface and _session_key(surface["session_id"]) == _session_key(session):
         errors.append("roundtable.reviewer.session_id must differ from preflight.surface.session_id")
 
     independence = _object(review.get("independence"), INDEPENDENCE_KEYS, "roundtable.independence", errors)
@@ -161,11 +161,12 @@ def validate_roundtable(roundtable: Any, preflight: Dict[str, Any], report: Dict
             errors.append("roundtable AGREE cannot list disagreements")
         if disputes:
             errors.append("roundtable AGREE cannot carry a DISPUTE_ disposition")
-    if _is_string_member(outcome, DISAGREEING_OUTCOMES):
-        if not disagreements:
-            errors.append(f"roundtable {outcome} requires at least one disagreement")
-        if report.get("final_status") == "VERIFIED PASS":
-            errors.append(f"roundtable {outcome} blocks VERIFIED PASS until the disagreement is resolved")
+    disagrees = _is_string_member(outcome, DISAGREEING_OUTCOMES)
+    if disagrees and not disagreements:
+        errors.append(f"roundtable {outcome} requires at least one disagreement")
+    if report.get("final_status") == "VERIFIED PASS" and (disagrees or disagreements or disputes):
+        cause = outcome if disagrees else "disagreement or DISPUTE_ disposition"
+        errors.append(f"roundtable {cause} blocks VERIFIED PASS until the disagreement is resolved")
 
     # A model reviewing the run cannot also be the person who performed its manual checks.
     names = {

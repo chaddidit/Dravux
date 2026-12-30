@@ -148,7 +148,8 @@ def planted_defects():
     """A defect counts when a normative finding cites its criterion and quotes its markup as source evidence."""
     missing = set(PLANTED)
     for finding in json.loads(read("run-envelope.json"))["report"]["findings"]:
-        criterion = finding["standard"]["success_criterion"].split(" ")[0]
+        standard = finding.get("standard") or {{}}  # Advice may leave standard null.
+        criterion = standard.get("success_criterion", "").split(" ")[0]
         if criterion in missing and finding["classification"] == "NORMATIVE" and any(
             item["type"] == "SOURCE" and PLANTED[criterion].search(item["description"] + " " + item["locator"])
             for item in finding["evidence"]

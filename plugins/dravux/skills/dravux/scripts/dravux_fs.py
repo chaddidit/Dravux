@@ -149,17 +149,25 @@ def _group_write_problem(status: os.stat_result, private_group: bool) -> str:
 def check_entry(
     status: Any, path: str, installed: bool = False, private_group: bool = False, user_owned: Any = None
 ) -> None:
-    """Refuse an entry another account could change.
+    """Refuse an entry another account could change, or one that carries a special mode bit.
 
-    installed adds the special-bit check used at verification; user_owned refuses root as an owner.
+    Setup and verify share every rule, so setup never publishes a copy that verify then rejects.
+    installed refuses root as an owner unless user_owned says otherwise.
     """
     user_owned = installed if user_owned is None else user_owned
     owner = os.getuid()
     if status.st_uid not in ({owner} if user_owned else {owner, 0}):
         required = f"the current user (uid {owner})" + ("" if user_owned else " or root (uid 0)")
         raise UnsafeDirectoryError(f"{path} is owned by uid {status.st_uid}; must belong to {required}")
-    if installed and status.st_mode & 0o7000:
-        raise UnsafeDirectoryError(f"setuid, setgid or sticky bit on {path}")
+    special = [
+        change
+        for bit, change in ((stat.S_ISUID, "u-s"), (stat.S_ISGID, "g-s"), (stat.S_ISVTX, "o-t"))
+        if status.st_mode & bit
+    ]
+    if special:
+        raise UnsafeDirectoryError(
+            f"setuid, setgid or sticky bit on {path}; remove it with chmod {','.join(special)} {shlex.quote(path)}"
+        )
     if status.st_mode & 0o002:
         raise UnsafeDirectoryError(
             f"world-writable install entry: {path}; remove world write with chmod o-w {shlex.quote(path)}"
@@ -448,6 +456,11 @@ class _PosixOps:
 
     def make_private_directory(self, path: str) -> None:
         os.mkdir(path, mode=0o700)
+        descriptor = os.open(path, _directory_flags())
+        try:
+            os.fchmod(descriptor, 0o700)  # On Linux a new folder inherits setgid from the folder that holds it.
+        finally:
+            os.close(descriptor)
 
     def check_chain(self, base: str, candidates: List[str], installed: bool = False) -> None:
         """Check the platform folder, the skills folder, and optionally the installed skill, in that order."""

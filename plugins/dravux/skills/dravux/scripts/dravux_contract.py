@@ -220,6 +220,10 @@ SUPPORTED_WCAG_22_CRITERIA = {
     name: {"fragment": fragment, "level": level, "version_added": version_added}
     for name, fragment, level, version_added in (line.split("|") for line in _WCAG_22_TABLE.split("\n") if line)
 }
+_LEVEL_BY_NUMBER = {name.split(" ", 1)[0]: entry["level"] for name, entry in SUPPORTED_WCAG_22_CRITERIA.items()}
+_CITED_NUMBER = re.compile(
+    r"(?:WCAG ?(?:2\.[0-2] )?)?(?:SC |Success Criterion )?([1-4]\.[1-5]\.[0-9]{1,2})(?!\.?[0-9])", re.IGNORECASE
+)
 OBSOLETE_PARSING_DIAGNOSTIC = (
     "4.1.1 Parsing is obsolete and was removed in WCAG 2.2; report duplicate-ID or broken-ARIA failures "
     "under 1.3.1 Info and Relationships or 4.1.2 Name, Role, Value"
@@ -370,15 +374,19 @@ def _is_nonempty_string(value: Any) -> bool:
     return not _SURROGATE_PATTERN.search(value) and not any(ord(ch) in _FORBIDDEN_CODEPOINTS for ch in value)
 
 
-def _trimmed(value: Any) -> Any:
-    """A string without the spaces and invisible characters around it; anything else unchanged."""
+def _validate_session_id(value: Any, label: str, errors: List[str]) -> None:
+    """Refuse every space, control, format, and blank character, wherever it sits in the ID."""
+    if isinstance(value, str) and any(
+        unicodedata.category(ch)[0] in "ZC" or ord(ch) in _BLANK_CODEPOINTS for ch in value
+    ):
+        errors.append(f"{label} must not contain a space or an invisible character")
+
+
+def _session_key(value: Any) -> Any:
+    """What two session IDs are compared by: compatibility forms folded, hidden characters and marks dropped."""
     if not isinstance(value, str):
         return value
-    solid = [
-        index for index, ch in enumerate(value)
-        if unicodedata.category(ch)[0] not in "ZC" and ord(ch) not in _BLANK_CODEPOINTS
-    ]
-    return value[solid[0]:solid[-1] + 1] if solid else ""
+    return "".join(ch for ch in unicodedata.normalize("NFKC", value) if _is_visible(ch))
 
 
 def _is_string_member(value: Any, allowed: Collection[str]) -> bool:
@@ -455,14 +463,20 @@ def waived_manual_checks(scope: Any) -> set:
     return waived
 
 
+def _cited_number(standard: Any) -> str:
+    """The WCAG criterion number a standard cites, however its name or criterion is spelled, or ''."""
+    criterion = standard.get("success_criterion") if isinstance(standard, dict) else None
+    if not isinstance(criterion, str):
+        return ""
+    match = _CITED_NUMBER.match(" ".join(re.findall(r"[\w.]+", unicodedata.normalize("NFKC", criterion))))
+    return match.group(1) if match else ""
+
+
 def _validate_wcag_citation(
     finding: Dict[str, Any], standard: Dict[str, Any], label: str, target: str, errors: List[str]
 ) -> None:
     """A WCAG 2.2 citation must name a real criterion, its anchor, and its level."""
     criterion = standard.get("success_criterion")
-    if isinstance(criterion, str) and re.match(r"4\.1\.1(?![0-9])", criterion):
-        errors.append(f"{label}.standard.success_criterion {OBSOLETE_PARSING_DIAGNOSTIC}")
-        return
     supported = _is_string_member(criterion, SUPPORTED_WCAG_22_CRITERIA)
     if not supported:
         errors.append(f"{label}.standard.success_criterion must use a supported WCAG 2.2 criterion")
@@ -528,7 +542,9 @@ def _validate_finding(finding: Any, index: int, target: str, errors: List[str]) 
                     errors.append(f"{label}.standard.name must identify WCAG for normative findings")
                 if standard.get("version") != WCAG_VERSION:
                     errors.append(f"{label}.standard.version must be 2.2 for normative findings")
-            if normative or (standard.get("name") == WCAG_NAME and standard.get("version") == WCAG_VERSION):
+            if _cited_number(standard) == "4.1.1":
+                errors.append(f"{label}.standard.success_criterion {OBSOLETE_PARSING_DIAGNOSTIC}")
+            elif normative or (standard.get("name") == WCAG_NAME and standard.get("version") == WCAG_VERSION):
                 _validate_wcag_citation(finding, standard, label, target, errors)
 
     source = finding.get("source")
@@ -743,6 +759,24 @@ def validate_report(report: Any) -> List[str]:
         if normative:
             errors.append(
                 "VERIFIED PASS cannot contain normative findings; preserve resolved history in a separate before report"
+            )
+        # Filing a real failure as advice must not buy a pass, whatever the standard is called.
+        for index, finding in enumerate(findings):
+            number = _cited_number(finding.get("standard")) if isinstance(finding, dict) else ""
+            level = _LEVEL_BY_NUMBER.get(number)
+            if level in CONFORMANCE_TARGETS[conformance_target] and finding.get("status") != "VERIFIED":
+                errors.append(
+                    "VERIFIED PASS cannot leave a WCAG failure inside scope.conformance_target unresolved: "
+                    f"findings[{index}] cites {number} (Level {level}), and a failure inside the target must be NORMATIVE"
+                )
+        evidence_log = report.get("evidence_log")
+        if not any(
+            isinstance(item, dict)
+            and _is_string_member(item.get("type"), EVIDENCE_TYPES - {"SCREENSHOT", "MANUAL_OBSERVATION"})
+            for item in (evidence_log if isinstance(evidence_log, list) else [])
+        ):
+            errors.append(
+                "VERIFIED PASS requires evidence_log to hold target evidence other than SCREENSHOT and MANUAL_OBSERVATION"
             )
         if any(item.get("result", "PASS") != "PASS" for item in manual_observations):
             errors.append("VERIFIED PASS cannot rest on a MANUAL_OBSERVATION whose result is not PASS")

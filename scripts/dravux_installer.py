@@ -130,16 +130,19 @@ def tree_difference(ops, source_entries, folder, entries):
     """Describe how a copied tree differs from the bundled skill, or return an empty string."""
     changed = sorted(set(source_entries) ^ set(entries))
     if not changed:
-        changed = sorted(
-            relative
-            for relative, status in source_entries.items()
-            if os.path.isdir(SOURCE / relative) != os.path.isdir(os.path.join(folder, relative))
-            or ops.is_executable(status) != ops.is_executable(entries[relative])
-            or (
-                not os.path.isdir(SOURCE / relative)
-                and (SOURCE / relative).read_bytes() != Path(folder, relative).read_bytes()
+        try:
+            changed = sorted(
+                relative
+                for relative, status in source_entries.items()
+                if os.path.isdir(SOURCE / relative) != os.path.isdir(os.path.join(folder, relative))
+                or ops.is_executable(status) != ops.is_executable(entries[relative])
+                or (
+                    not os.path.isdir(SOURCE / relative)
+                    and (SOURCE / relative).read_bytes() != Path(folder, relative).read_bytes()
+                )
             )
-        )
+        except OSError as exc:
+            raise Refusal(5, "Could not read every file to compare the copy with the bundled skill.", exc)
     if not changed:
         return ""
     more = f" and {len(changed) - 5} more" if len(changed) > 5 else ""
@@ -380,7 +383,10 @@ def doctor(ops, project_dir):
                 print(f"OK: {scope} copy matches this version: {copy.path}")
             except Refusal as exc:
                 unhealthy += 1
-                print(f"PROBLEM: {copy.path}\n  {exc}\n  Move it aside, then run setup again.")
+                print(f"PROBLEM: {copy.path}\n  {exc}")
+                if exc.cause is not None:
+                    print("  Cause: " + ascii(str(exc.cause)))
+                print("  Fix the cause if one is named. Otherwise move the copy aside, then run setup again.")
     if not found:
         print("Installed copies: none found in the places checked. Run setup to install one.")
     for path in shadow_copies(home):

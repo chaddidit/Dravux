@@ -10,6 +10,7 @@ import hashlib
 import json
 import re
 import sys
+from bisect import bisect_left
 from collections import namedtuple
 from pathlib import Path
 
@@ -22,7 +23,6 @@ MAX_SOURCE_BYTES = 4 * 1024 * 1024
 MAX_TAG_CHARACTERS = 20_000
 TAG_START = re.compile(r"<(/?)([A-Za-z][\w.:-]*)")
 ATTRIBUTE_NAME = re.compile(r"[^\s=>/{}\"']+")
-EMBEDDED_CODE = re.compile(r"(?is)(<(script|style)\b[^>]*>)(.*?)(?=</\2\s*>)")
 SPREAD = "{...}"  # A JSX spread can supply any attribute, so nothing on that tag is provably missing.
 
 UNLABELLED_INPUT_TYPES = {"hidden", "submit", "button", "reset", "image"}
@@ -43,6 +43,65 @@ Lead = namedtuple("Lead", "offset criterion issue confirm")
 def _blank(text):
     """Spaces of the same shape, so every offset still points at the original line."""
     return re.sub(r"[^\n]", " ", text)
+
+
+# The source may be hostile. These scanners never look for a missing closer twice, so their time stays
+# proportional to the length of the file. A lazy regular expression would rescan the rest of it each time.
+
+
+def _blank_comments(text, *delimiters):
+    """Blank every (opener, closer) span from left to right. An opener without a closer opens nothing."""
+    closers, parts, index = dict(delimiters), [], 0
+    starts = {opener: text.find(opener) for opener in closers}
+    while True:
+        for opener, start in starts.items():
+            if 0 <= start < index:
+                starts[opener] = text.find(opener, index)
+        found = [(start, opener) for opener, start in starts.items() if start >= 0]
+        if not found:
+            return "".join(parts) + text[index:]
+        start, opener = min(found)
+        end = text.find(closers[opener], start + len(opener))
+        if end < 0:
+            del starts[opener]
+            continue
+        end += len(closers[opener])
+        parts += [text[index:start], _blank(text[start:end])]
+        index = end
+
+
+def _elements(text, *names):
+    """(name, start, content start, content end) of each closed element whose content is not page markup."""
+    opener = re.compile(rf"<({'|'.join(names)})\b", re.I)
+    closers = {name: re.compile(rf"</{name}\s*>", re.I) for name in names}
+    index = 0
+    while closers:
+        start = opener.search(text, index)
+        if start is None:
+            return
+        name, index = start.group(1).lower(), start.end()
+        if name not in closers:
+            continue
+        content = text.find(">", index) + 1
+        if not content:
+            return
+        end = closers[name].search(text, content)
+        if end is None:
+            del closers[name]
+            continue
+        yield name, start.start(), content, end.start()
+        index = end.start()
+
+
+def _style_rules(styles):
+    """(selector, declarations, offset of the declarations) of each innermost CSS rule."""
+    position = 0
+    for chunk in styles.split("}")[:-1]:
+        head, brace, body = chunk.rpartition("{")
+        selector = head.rpartition("{")[2]
+        if brace and selector:
+            yield selector, body, position + len(head) + 1
+        position += len(chunk) + 1
 
 
 def _skip_braces(text, index, limit):
@@ -128,10 +187,16 @@ def _document_leads(text, tags, is_page):
                 capped = scale is not None and float(scale.group()) < 2
             except ValueError:
                 capped = False
-            if settings.get("user-scalable") in ("no", "0") or capped:
+            if settings.get("user-scalable") in ("no", "0", "false") or capped:
                 yield Lead(tag.offset, "1.4.4 Resize Text", "viewport settings block or cap zoom below 200%",
                            "zoom to 200% on a touch device")
-    if is_page and not re.search(r"<title\b[^>]*>\s*[^<\s]", re.sub(r"(?is)<svg\b.*?</svg\s*>", "", text), re.I):
+    if not is_page:
+        return
+    parts, position = [], 0
+    for _, start, _, end in _elements(text, "svg"):  # The title of an SVG does not title the page.
+        parts.append(text[position:start])
+        position = end
+    if not re.search(r"<title\b[^<>]*>\s*[^<\s]", "".join(parts) + text[position:], re.I):
         yield Lead(0, "2.4.2 Page Titled", "no non-empty title element", "read document.title after the page loads")
 
 
@@ -188,14 +253,15 @@ def _pattern_leads(text, tags, styles):
     for match in re.finditer(r"addEventListener\(\s*['\"`]paste['\"`][^;]{0,400}?preventDefault", text):
         yield Lead(match.start(), "3.3.8 Accessible Authentication (Minimum)", "a paste listener cancels the paste",
                    "paste a password or code from a password manager")
-    rules = list(re.finditer(r"([^{}]+)\{([^{}]*)\}", styles))
-    if any(":focus-visible" in rule[1] and ":not(" not in rule[1] and VISIBLE_FOCUS_STYLE.search(rule[2]) for rule in rules):
+    rules = list(_style_rules(styles))
+    if any(":focus-visible" in selector and ":not(" not in selector and VISIBLE_FOCUS_STYLE.search(body)
+           for selector, body, _ in rules):
         return
-    for rule in rules:
-        if ":not(:focus-visible)" in rule[1] or VISIBLE_FOCUS_STYLE.search(rule[2]):
+    for selector, body, offset in rules:
+        if ":not(:focus-visible)" in selector or VISIBLE_FOCUS_STYLE.search(body):
             continue
-        if re.search(r"outline(?:-style|-width)?\s*:\s*(?:none|0)\b", rule[2]):
-            yield Lead(rule.start(2), "2.4.7 Focus Visible", "a style rule removes the outline with no replacement",
+        if re.search(r"outline(?:-style|-width)?\s*:\s*(?:none|0)\b", body):
+            yield Lead(offset, "2.4.7 Focus Visible", "a style rule removes the outline with no replacement",
                        "tab to the affected controls and look for a visible indicator")
 
 
@@ -213,25 +279,30 @@ def _native_features(tags):
 
 def probe_source(text, suffix):
     """Return leads and recognized native features, each with a 1-based line number."""
-    markup = re.sub(r"(?s)<!--.*?-->|\{/\*.*?\*/\}", lambda match: _blank(match[0]), text)
+    is_page = suffix in (".html", ".htm")
+    markup = _blank_comments(text, ("<!--", "-->"), ("{/*", "*/}"))
     if suffix == ".css":
         tags, styles = [], markup
     else:
-        without_code = EMBEDDED_CODE.sub(lambda match: match[1] + _blank(match[3]), markup)
-        tags = [tag for tag in scan_tags(without_code) if not tag.closing]
-        styles, position = "", 0
-        for match in EMBEDDED_CODE.finditer(markup):
-            if match[2].lower() == "style":
-                styles += _blank(markup[position : match.start(3)]) + match[3]
-                position = match.end(3)
-    styles = re.sub(r"(?s)/\*.*?\*/", lambda match: _blank(match[0]), styles)
+        # Two copies of the same shape: one without script and style content, one with style content only.
+        without_code, only_styles, position = [], [], 0
+        for name, _, start, end in _elements(markup, "script", "style"):
+            without_code += [markup[position:start], _blank(markup[start:end])]
+            only_styles += [_blank(markup[position:start]), markup[start:end] if name == "style" else _blank(markup[start:end])]
+            position = end
+        tags = [tag for tag in scan_tags("".join(without_code) + markup[position:]) if not tag.closing]
+        if is_page:  # HTML names ignore case. In JSX, an uppercase first letter means a component.
+            tags = [tag._replace(name=tag.name.lower()) for tag in tags]
+        styles = "".join(only_styles)
+    styles = _blank_comments(styles, ("/*", "*/"))
     label_targets = {tag.attributes.get("for") or tag.attributes.get("htmlfor") for tag in tags if tag.name == "label"}
-    leads = list(_document_leads(markup, tags, suffix in (".html", ".htm")))
+    leads = list(_document_leads(markup, tags, is_page))
     for tag in tags:
         if SPREAD not in tag.attributes:
             leads.extend(_tag_leads(tag, label_targets))
     leads.extend(_pattern_leads(markup, tags, styles))
-    line = lambda offset: text.count("\n", 0, offset) + 1  # noqa: E731
+    breaks = [match.start() for match in re.finditer("\n", text)]
+    line = lambda offset: bisect_left(breaks, offset) + 1  # noqa: E731
     return {
         "leads": [
             {
