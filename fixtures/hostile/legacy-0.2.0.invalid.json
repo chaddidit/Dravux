@@ -1,0 +1,34 @@
+{
+  "contract_version": "0.2.0",
+  "audit_id": "DRV-LEGACY-CONTRACT-VERSION",
+  "target": {
+    "name": "Legacy contract fixture",
+    "state": "static fixture",
+    "location": "fixtures/hostile/legacy-0.2.0.invalid.json",
+    "input_type": "SOURCE_CODE"
+  },
+  "scope": {
+    "included": ["Contract version negotiation"],
+    "excluded": [],
+    "required_manual_checks": ["keyboard", "screen-reader"],
+    "manual_checks_completed": [],
+    "applicability_reason": null
+  },
+  "automated_result": "PASS",
+  "final_status": "INCOMPLETE",
+  "findings": [],
+  "errors": [],
+  "evidence_log": [
+    {
+      "type": "DOCUMENT_STRUCTURE",
+      "description": "A report written for the retired 0.2.0 contract must be rejected, including its free-text manual checks.",
+      "locator": "contract_version"
+    }
+  ],
+  "run": {
+    "started_at": "2026-07-20T00:00:00Z",
+    "completed_at": "2026-07-20T00:00:01Z",
+    "tooling": ["Dravux contract fixture"],
+    "environment": "Offline synthetic fixture"
+  }
+}

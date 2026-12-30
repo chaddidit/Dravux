@@ -1,6 +1,5 @@
 {
-  "$schema": "../../../schemas/dravux-report.schema.json",
-  "contract_version": "0.2.0",
+  "contract_version": "2.0.0",
   "audit_id": "DRV-DEMO-BROKEN-001",
   "target": {
     "name": "Dravux synthetic GitHub demo page",
@@ -9,6 +8,7 @@
     "input_type": "SOURCE_CODE"
   },
   "scope": {
+    "conformance_target": "WCAG22-AA",
     "included": [
       "page language",
       "image alt presence",
@@ -22,10 +22,10 @@
       "external resources"
     ],
     "required_manual_checks": [
-      "keyboard",
-      "screen-reader",
-      "zoom-reflow",
-      "state-coverage"
+      "keyboard-navigation",
+      "screen-reader-semantics",
+      "zoom-reflow-and-text-spacing",
+      "custom:state-coverage"
     ],
     "manual_checks_completed": [],
     "applicability_reason": null
@@ -41,6 +41,7 @@
         "name": "Web Content Accessibility Guidelines",
         "version": "2.2",
         "success_criterion": "3.1.1 Language of Page",
+        "level": "A",
         "url": "https://www.w3.org/TR/WCAG22/#language-of-page"
       },
       "classification": "NORMATIVE",
@@ -79,6 +80,7 @@
         "name": "Web Content Accessibility Guidelines",
         "version": "2.2",
         "success_criterion": "1.1.1 Non-text Content",
+        "level": "A",
         "url": "https://www.w3.org/TR/WCAG22/#non-text-content"
       },
       "classification": "NORMATIVE",
@@ -117,6 +119,7 @@
         "name": "Web Content Accessibility Guidelines",
         "version": "2.2",
         "success_criterion": "1.4.3 Contrast (Minimum)",
+        "level": "AA",
         "url": "https://www.w3.org/TR/WCAG22/#contrast-minimum"
       },
       "classification": "NORMATIVE",
@@ -155,6 +158,7 @@
         "name": "Web Content Accessibility Guidelines",
         "version": "2.2",
         "success_criterion": "2.5.8 Target Size (Minimum)",
+        "level": "AA",
         "url": "https://www.w3.org/TR/WCAG22/#target-size-minimum"
       },
       "classification": "NORMATIVE",
@@ -193,6 +197,7 @@
         "name": "Web Content Accessibility Guidelines",
         "version": "2.2",
         "success_criterion": "2.4.7 Focus Visible",
+        "level": "AA",
         "url": "https://www.w3.org/TR/WCAG22/#focus-visible"
       },
       "classification": "NORMATIVE",
@@ -236,9 +241,10 @@
     "started_at": "1970-01-01T00:00:00Z",
     "completed_at": "1970-01-01T00:00:00Z",
     "tooling": [
-      "Dravux demo HTML audit 1.0.4",
+      "Dravux demo HTML audit",
       "Python standard library"
     ],
     "environment": "Deterministic offline source fixture"
-  }
+  },
+  "$schema": "../../../schemas/dravux-report.schema.json"
 }

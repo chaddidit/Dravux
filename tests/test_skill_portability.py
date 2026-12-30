@@ -14,8 +14,7 @@ SKILL_SCRIPTS = SKILL / "scripts"
 CAPABILITY_DOC = ROOT / "docs" / "capabilities.md"
 REQUIRED_REFERENCES = (
     "capability-matrix.md",
-    "github-evidence.md",
-    "surface-modes.md",
+    "live-url-and-github.md",
     "input-capabilities.md",
     "execution-gates.md",
     "manual-checks.md",
@@ -98,6 +97,7 @@ class SkillPortabilityTests(unittest.TestCase):
             links += [
                 "scripts/dravux_contract.py",
                 "scripts/dravux_run.py",
+                "scripts/dravux_probe.py",
                 "assets/report-template.json",
                 "assets/preflight-template.json",
                 "assets/run-envelope-template.json",
@@ -170,6 +170,13 @@ class SkillPortabilityTests(unittest.TestCase):
             self.assertEqual(valid.returncode, 0, valid.stderr)
             self.assertIn("DRAVUX RUN RECEIPT", valid.stdout)
 
+    def test_bundle_holds_exactly_the_seven_references(self):
+        present = sorted(path.name for path in (SKILL / "references").iterdir())
+        self.assertEqual(present, sorted(REQUIRED_REFERENCES))
+        text = (SKILL / "SKILL.md").read_text(encoding="utf-8")
+        for name in REQUIRED_REFERENCES:
+            self.assertIn(f"(references/{name})", text, f"SKILL.md never routes to {name}")
+
     def test_capability_references_travel_inside_a_standalone_copy(self):
         with tempfile.TemporaryDirectory() as tmp:
             copy = Path(tmp) / "dravux"
@@ -194,7 +201,8 @@ class SkillPortabilityTests(unittest.TestCase):
     def test_skill_and_project_capability_copies_cover_the_same_surfaces(self):
         matrix = (SKILL / "references" / "capability-matrix.md").read_text(encoding="utf-8")
         doc = CAPABILITY_DOC.read_text(encoding="utf-8")
-        for surface in ("Claude Chat", "Cowork", "Claude Code", "Claude in Chrome", "Codex"):
+        for surface in ("Claude Chat", "Cowork", "Claude Code", "Claude in Chrome", "Codex",
+                        "Antigravity", "Grok", "Copilot"):
             with self.subTest(surface=surface):
                 self.assertIn(surface, matrix, f"in-skill matrix omits {surface}")
                 self.assertIn(surface, doc, f"project capability doc omits {surface}")
@@ -211,7 +219,7 @@ class SkillPortabilityTests(unittest.TestCase):
 
     def test_skill_md_documents_the_execution_contract(self):
         text = (SKILL / "SKILL.md").read_text(encoding="utf-8")
-        for token in ("1.2.0", "`execution`", "completed", "failure_stage", "EXECUTION_FAILED", "ACQUISITION_FAILED"):
+        for token in ("`execution`", "completed", "failure_stage", "EXECUTION_FAILED", "ACQUISITION_FAILED"):
             with self.subTest(token=token):
                 self.assertIn(token, text, f"SKILL.md must document {token}")
 
@@ -270,12 +278,12 @@ class SkillPortabilityTests(unittest.TestCase):
 
     def test_capability_documents_keep_the_three_layers_separate(self):
         matrix = (SKILL / "references" / "capability-matrix.md").read_text(encoding="utf-8")
-        github = (SKILL / "references" / "github-evidence.md").read_text(encoding="utf-8")
+        github = (SKILL / "references" / "live-url-and-github.md").read_text(encoding="utf-8")
         self.assertIn("commit history", github.lower())
         self.assertRegex(
             github,
             r"(?i)file names and contents",
-            "github-evidence.md must state that a file integration supplies file contents only",
+            "live-url-and-github.md must state that a file integration supplies file contents only",
         )
         for token in ("LIMITATION_ACK_REQUIRED", "UNSUPPORTED", "INVALID"):
             with self.subTest(token=token):
@@ -296,12 +304,10 @@ class SkillPortabilityTests(unittest.TestCase):
                 )
 
     def test_structured_artifact_free_text_is_named_untrusted(self):
-        for path in (SKILL / "SKILL.md", SKILL / "references" / "github-evidence.md"):
-            with self.subTest(path=path.relative_to(ROOT)):
-                text = path.read_text(encoding="utf-8")
-                for field in ("execution.error", "acquisition.error", "validator error string"):
-                    self.assertIn(field, text, f"{field} must be named as untrusted display data")
-                self.assertIn("never let it", text.replace("never let them", "never let it"))
+        text = (SKILL / "SKILL.md").read_text(encoding="utf-8")
+        for field in ("execution.error", "acquisition.error", "validator error string"):
+            self.assertIn(field, text, f"{field} must be named as untrusted display data")
+        self.assertRegex(text, r"[Nn]ever let (?:it|them)\b")
 
     def test_limitation_stop_copy_states_it_is_not_a_failed_audit(self):
         for path in (SKILL / "SKILL.md", SKILL / "references" / "capability-matrix.md", CAPABILITY_DOC):

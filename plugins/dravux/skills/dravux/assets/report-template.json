@@ -1,6 +1,6 @@
 {
   "$schema": "../schemas/dravux-report.schema.json",
-  "contract_version": "0.2.0",
+  "contract_version": "2.0.0",
   "audit_id": "DRV-EXAMPLE-001",
   "target": {
     "name": "Describe the exact target",
@@ -9,9 +9,10 @@
     "input_type": "SOURCE_CODE"
   },
   "scope": {
+    "conformance_target": "WCAG22-AA",
     "included": ["Describe included states and checks"],
     "excluded": ["Describe exclusions"],
-    "required_manual_checks": ["keyboard", "screen-reader"],
+    "required_manual_checks": ["keyboard-navigation", "screen-reader-semantics"],
     "manual_checks_completed": [],
     "applicability_reason": null
   },

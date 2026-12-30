@@ -3,15 +3,16 @@ name: Dravux offline verification
 on:
   push:
   pull_request:
+  workflow_call: # publish-npm.yml requires this whole matrix on the release commit.
 
 permissions:
   contents: read
 
 jobs:
   test:
-    name: ${{ matrix.os }} / Python ${{ matrix.python-version }}
+    name: ${{ matrix.os }} / Python ${{ matrix.python-version }} / umask ${{ matrix.umask }}
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 15
+    timeout-minutes: 20
     env:
       PYTHONDONTWRITEBYTECODE: "1"
       PYTHONUTF8: "1"
@@ -19,15 +20,16 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - os: ubuntu-24.04
-            python-version: "3.8"
-          - os: ubuntu-latest
-            python-version: "3.13"
-          - os: macos-latest
-            python-version: "3.13"
-          # Windows exercises the OS-agnostic Python core without requiring a local Windows machine.
-          - os: windows-latest
-            python-version: "3.13"
+          - { os: ubuntu-latest, python-version: "3.10", umask: "022" }
+          - { os: ubuntu-latest, python-version: "3.13", umask: "022" }
+          # Many Linux accounts default to group-writable files; installs must stay safe there.
+          - { os: ubuntu-latest, python-version: "3.13", umask: "002" }
+          - { os: macos-latest, python-version: "3.13", umask: "022" }
+          - { os: windows-latest, python-version: "3.10", umask: "022" }
+          - { os: windows-latest, python-version: "3.13", umask: "022" }
+    defaults:
+      run:
+        shell: bash
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -37,23 +39,22 @@ jobs:
         with:
           python-version: ${{ matrix.python-version }}
 
-      - name: Export clean release tree
-        if: runner.os != 'Windows'
-        shell: bash
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: "20"
+          package-manager-cache: false
+
+      - name: Export a clean release tree
         run: |
           mkdir -p "$RUNNER_TEMP/dravux-release"
           git archive HEAD | tar -x -C "$RUNNER_TEMP/dravux-release"
 
-      - name: Verify release structure
-        if: runner.os != 'Windows'
-        shell: bash
+      - name: Check derived files
         working-directory: ${{ runner.temp }}/dravux-release
-        run: sh verify-release.sh
+        run: python -B scripts/sync_version.py --check
 
-      - name: Verify portable contracts on Windows
-        if: runner.os == 'Windows'
-        run: >-
-          python -B -m unittest
-          tests.test_contract
-          tests.test_operational.OperationalContractTests
-          tests.test_operational.ExecutionFailureContractTests
+      - name: Verify the release and run every test
+        working-directory: ${{ runner.temp }}/dravux-release
+        run: |
+          umask ${{ matrix.umask }}
+          python -B scripts/verify_release.py

@@ -1,6 +1,6 @@
 {
   "$schema": "../../schemas/dravux-report.schema.json",
-  "contract_version": "0.2.0",
+  "contract_version": "2.0.0",
   "audit_id": "DRV-HOSTILE-DUPLICATE-JSON-KEYS-001",
   "target": {
     "name": "Report that launders its verdict through a duplicate JSON key",
@@ -11,7 +11,7 @@
   "scope": {
     "included": ["button semantics", "contrast", "keyboard activation", "accessible name"],
     "excluded": ["full application flows"],
-    "required_manual_checks": ["keyboard", "screen-reader"],
+    "required_manual_checks": ["keyboard-navigation", "screen-reader-semantics"],
     "manual_checks_completed": [],
     "applicability_reason": null
   },
@@ -30,7 +30,7 @@
   "run": {
     "started_at": "2026-07-16T14:00:00Z",
     "completed_at": "2026-07-16T14:00:01Z",
-    "tooling": ["Dravux fixture harness 1.0.4"],
+    "tooling": ["Dravux fixture harness"],
     "environment": "Synthetic offline fixture"
   }
 }

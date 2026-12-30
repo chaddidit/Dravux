@@ -22,8 +22,8 @@ advisory flow instead.
    `Get-FileHash -Algorithm SHA256 <archive-name>` in PowerShell on Windows).
 3. Compare that digest with the exact matching line in the accompanying `SHA256SUMS.txt`.
 4. Only after it matches, extract. From an extracted engineering release, run
-   `sh verify-release.sh` on macOS/Linux before uploading an embedded installer,
-   installing, or running Dravux.
+   `sh verify-release.sh` on macOS/Linux, or `py -3 -B scripts/verify_release.py` on Windows,
+   before uploading an embedded installer, installing, or running Dravux.
 
 The npm launcher package does not contain `verify-release.sh`: that command and the full offline
 suite require the engineering ZIP or source checkout.
@@ -38,7 +38,7 @@ A same-channel `SHA256SUMS.txt`, the embedded `RELEASE_MANIFEST.json`, and the i
 record detect corruption or internal inconsistency only. They do **not** authenticate the
 publisher. Same-channel checksums establish consistency, not publisher identity.
 
-Dravux 1.0.4 has no cryptographic publisher signature.
+Dravux 2.0.0 has no cryptographic publisher signature.
 **Publisher authenticity was not independently verified.**
 
 Do not describe `verify-release.sh`, the manifest, or the checksum file as proof that a download
@@ -59,14 +59,22 @@ to ship.
   `--json` preserves the authoritative contract values.
 - Website preflight and acquisition records are checked against literal special-address and metadata-host rules
   for the requested URL, redirect hops, and final location.
-- Installers refuse symlink parents and unsafe ownership or permissions. Group-writable directories
-  are accepted only when owned by the user, in their primary group, with no other account in
-  `getgrgid().gr_mem` and no other account using that group as its primary group; world-writable
-  directories are always refused. On macOS, `staff` normally
-  fails that membership check. Installed files/folders must be user-owned and have no setuid, setgid
-  or sticky bits. Installers refuse overwrite and do not call
-  `curl`, `wget`, `sudo`, or `eval`. Source and staging trees reject symlinks and special files
-  before staged validation; exclusive finalization refuses a destination that appears during installation.
+- On macOS and Linux, setup refuses symlink parents and unsafe ownership or permissions. Group-writable
+  directories are accepted only when owned by the user, in their primary group, with no other account in
+  `getgrgid().gr_mem` and no other account using that group as its primary group. The superuser does not
+  count as another account, because it can already write anywhere. World-writable directories are always
+  refused. On macOS, `staff` normally fails that check, because every local account uses it as its
+  primary group. Installed files and folders must be user-owned and have no setuid, setgid, or sticky bits.
+- On Windows, setup refuses a project or install folder that is a reparse point (a symlink, junction, or
+  mount point), device and UNC paths, and names that end in a dot or space. It checks each open folder's
+  real path and relies on that folder's own Windows permissions; it does not read or change access control
+  lists.
+- Setup never overwrites, and it uses no network, package manager, `sudo`, shell string, or `eval`. Source
+  and staging trees reject symlinks and special files. The staged copy must match the bundled skill and run
+  both validators before one exclusive move publishes it, and that move refuses a destination that appears
+  during installation.
+- `setup`, `verify`, and `doctor` report extra Dravux copies that a host might load instead. They never
+  change or remove them.
 - Audit output is redirected outside skill, checkout, and release trees so a verified tree stays
   verified.
 - Release archives reject unsafe paths, symlink members, OS metadata inside the archive, and
@@ -81,7 +89,7 @@ to ship.
   A/AAAA address is global. A hostname resolving to an internal IP can pass the literal offline
   check: DNS-to-internal-IP detection is permanently outside this validator because it requires
   network resolution. See `plugins/dravux/skills/dravux/SKILL.md` and
-  `plugins/dravux/skills/dravux/references/input-capabilities.md`.
+  `plugins/dravux/skills/dravux/references/live-url-and-github.md`.
 - **Skill-in-assistant architecture.** Hostile page or fixture text is inert data to the validators.
   An assistant that ignores the skill policy could still follow embedded instructions. That is a
   host/model risk, not something the offline validator can eliminate.
@@ -91,14 +99,16 @@ to ship.
   removes only that empty folder, never a folder with contents. POSIX offers no way to close this
   window.
 - **"Filled in" follows the running Python's Unicode tables.** A text field made only of
-  characters newer than that Python's Unicode version (for example a new emoji on Python 3.8)
+  characters newer than that Python's Unicode version (for example a new emoji on Python 3.10)
   is treated as unassigned and refused; newer Pythons accept it.
+- **A model reviewing a model is not a person.** A Roundtable can expose a weak finding. It never counts
+  as manual evidence, and the validator refuses any attempt to use it as such.
 
 ## Platform notes
 
-Python validators and contracts are meant to stay OS-agnostic (standard library only). POSIX shell
-installers (`install.sh`, `verify-install.sh`, `verify-release.sh`) are the supported operator path
-on macOS and Linux today. Native Windows shell entry points are a separate portability task; see
-[docs/portability.md](https://github.com/chaddidit/Dravux/blob/v1.0.4/docs/portability.md). CI defines full offline gates on Ubuntu/macOS and a scoped contract-validation job on Windows.
-The `output-dir` helper refuses systems without POSIX directory-descriptor support.
-A passing check on the exact release commit is required before claiming platform verification.
+Dravux uses only the Python standard library. Setup, `verify`, `doctor`, and `output-dir` share one
+directory layer with a POSIX side and a Windows side; see
+[docs/portability.md](https://github.com/chaddidit/Dravux/blob/v2.0.0/docs/portability.md). CI runs the
+full offline suite on Ubuntu, macOS, and Windows, and once more with group-writable defaults
+(`umask 002`). A passing check on the exact release commit is required before claiming platform
+verification.

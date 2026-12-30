@@ -1,16 +1,22 @@
 # CLI reference
 
-Dravux 1.0.4 has two bundled Python entry points. This reference is derived from their
-`build_parser()` / `main()` code and `--help` output. Both use Python 3.8+ and the standard library;
-validation is offline. This page resolves the documentation work in
-[#7](https://github.com/chaddidit/Dravux/issues/7); issue closure is a release-owner action.
+Dravux ships one installer and three skill entry points. All of them use Python 3.10+ and the standard
+library, and none of them opens a network connection. The npx launcher also needs Node.js 20+.
+
+| Program | Use it to |
+|---|---|
+| [`dravux`](#dravux-install-verify-and-diagnose) | Install, verify, and diagnose the skill |
+| [`dravux_contract.py`](#dravux_contractpy-validate-a-report) | Validate one report |
+| [`dravux_run.py`](#dravux_runpy-preflight-validate-or-place-output) | Check a session, validate a whole run, choose an output folder |
+| [`dravux_probe.py`](#dravux_probepy-find-places-to-check) | List places in a source file that deserve a check |
+| [Repository tools](#repository-tools) | Maintain and release Dravux |
 
 ## Artifact integrity gate
 
 Before extracting, uploading, installing, or running a downloaded archive, keep it unopened,
 calculate `shasum -a 256 <archive-name>`, and compare its exact entry in `SHA256SUMS.txt`.
 Continue only when it matches. Same-channel checksums establish consistency, not publisher identity.
-Dravux 1.0.4 has no cryptographic publisher signature.
+This release has no cryptographic publisher signature.
 **Publisher authenticity was not independently verified.** See [SECURITY.md](../SECURITY.md).
 From an extracted engineering ZIP or source checkout, run its `sh verify-release.sh` before use;
 that file is absent from the npm launcher.
@@ -18,9 +24,48 @@ that file is absent from the npm launcher.
 ## Locate the scripts
 
 Replace `<skill-root>` below with the installed `dravux` skill folder. In an engineering ZIP or
-source checkout it is `plugins/dravux/skills/dravux`; in a plain project install it is
-`.claude/skills/dravux` or `.agents/skills/dravux`. The npm package includes the same bundled scripts.
+source checkout it is `plugins/dravux/skills/dravux`; in a project install it is
+`.claude/skills/dravux` or `.agents/skills/dravux`.
 Do not write reports inside the installed skill, checkout, or release tree.
+
+## `dravux`: install, verify, and diagnose
+
+```text
+npx --yes dravux [setup|verify] [host flags] [--personal | --project-dir PATH]
+npx --yes dravux doctor [--project-dir PATH]
+python3 -B scripts/dravux_installer.py <the same arguments>
+```
+
+Every line runs the same Python program; the last needs the engineering ZIP or a source checkout.
+`doctor` always checks every host and the home folder, so it refuses host flags and `--personal`. Give
+`--personal` or `--project-dir` once; repeating either is a usage error.
+
+| Command | Meaning |
+|---|---|
+| `setup` | Install. Also the default when only flags are given. In a terminal it asks for anything missing. |
+| `verify` | Confirm an installed copy is safe, matches this package byte for byte, and runs on its own. |
+| `doctor` | Read-only health check: Python, bundled fixtures, installed copies, detected hosts, extra copies. |
+
+| Flag | Meaning |
+|---|---|
+| `--claude` | Use `.claude/skills/dravux`. |
+| `--agents` | Use `.agents/skills/dravux`. |
+| `--codex`, `--antigravity`, `--grok`, `--copilot` | Same folder as `--agents`. |
+| `--personal` | Install into the home folder, for every project. |
+| `--project-dir PATH` | Install into one existing project folder. |
+| `-h`, `--help` | Show help and exit `0`. |
+
+| Exit | Meaning |
+|---|---|
+| `0` | Done. For `doctor`, every installed copy it found is healthy. |
+| `2` | Usage error, or you stopped at a question. |
+| `3` | Node.js, Python, home folder, project folder, or bundled skill problem. Nothing was installed. |
+| `4` | Unsafe or occupied destination. |
+| `5` | Copy, validation, or publication failed; or an installed copy does not verify. |
+| `128+n` | Stopped by signal `n`, after cleanup. |
+
+`doctor` counts a host as detected only from a real signal: its command on `PATH`, or a settings file
+the host writes. A leftover folder is never enough.
 
 ## `dravux_contract.py`: validate a report
 
@@ -31,11 +76,6 @@ python3 -B <skill-root>/scripts/dravux_contract.py [-h] [--json] report
 There are no subcommands. `report` is a required path to report JSON; `-` reads the complete JSON
 from standard input. `--json` emits a machine-readable validation summary. `-h` / `--help` prints
 help and exits without validation.
-
-```bash
-python3 -B <skill-root>/scripts/dravux_contract.py /path/to/report.json
-python3 -B <skill-root>/scripts/dravux_contract.py --json - < /path/to/report.json
-```
 
 | Exit | Meaning |
 |---|---|
@@ -52,7 +92,6 @@ has no `exit_code` field, so always read the process exit status.
 ## `dravux_run.py`: preflight, validate, or place output
 
 ```text
-python3 -B <skill-root>/scripts/dravux_run.py [-h] {preflight,validate,output-dir} ...
 python3 -B <skill-root>/scripts/dravux_run.py preflight [-h] [--json] input
 python3 -B <skill-root>/scripts/dravux_run.py validate [-h] [--json] input
 python3 -B <skill-root>/scripts/dravux_run.py output-dir [-h] [--base BASE] [--audit-id AUDIT_ID] [--strict] [--json]
@@ -67,11 +106,6 @@ There is no separate receipt command: `validate` emits the receipt only after a 
 `input` is a required preflight JSON path; `-` reads standard input. `--json` emits the decision
 object instead of the text preflight summary. It validates the declared session and runs the bundled
 validator self-test; it does not acquire or audit a target.
-
-```bash
-python3 -B <skill-root>/scripts/dravux_run.py preflight /path/to/preflight.json
-python3 -B <skill-root>/scripts/dravux_run.py preflight --json - < /path/to/preflight.json
-```
 
 | Exit | Status | Meaning |
 |---|---|---|
@@ -91,12 +125,7 @@ A load-error object contains `valid`, `status`, `exit_code` and `errors` only.
 
 `input` is a required operational-run envelope JSON path; `-` reads standard input. `--json` emits
 a machine-readable validation result and, only when valid, its receipt. An envelope binds preflight,
-acquisition, execution state and report. A bare report cannot establish a run.
-
-```bash
-python3 -B <skill-root>/scripts/dravux_run.py validate /path/to/run-envelope.json
-python3 -B <skill-root>/scripts/dravux_run.py validate --json - < /path/to/run-envelope.json
-```
+acquisition, execution state, report, and an optional second-reviewer record (`roundtable`).
 
 | Exit | Meaning |
 |---|---|
@@ -126,16 +155,11 @@ that creates directories; it neither writes an audit nor validates a report.
 | `--json` | Emit the full placement result instead of a message followed by the output path. |
 | `-h`, `--help` | Show subcommand help and exit `0` without creating a directory. |
 
-```bash
-python3 -B <skill-root>/scripts/dravux_run.py output-dir --base /path/to/project --audit-id first-audit
-python3 -B <skill-root>/scripts/dravux_run.py output-dir --strict --json
-```
-
 | Exit | Status | Meaning |
 |---|---|---|
 | `0` | `CREATED` or `REDIRECTED` | Output directory is ready; it may be an existing safe directory. |
 | `2` | `INVALID` | Invalid audit name or starting-folder input; parser usage errors also exit `2`. |
-| `5` | `REFUSED` | Protected-tree refusal, unsafe filesystem condition, unsupported POSIX directory-descriptor operations, or creation failure. |
+| `5` | `REFUSED` | Protected-tree refusal, unsafe filesystem condition, unsupported directory operations, or creation failure. |
 
 Protected roots are detected by `SKILL.md` or `RELEASE_MANIFEST.json` markers of any type, including
 directories and dangling symlinks. By default, a protected starting point redirects beside the
@@ -143,6 +167,34 @@ outermost protected root. Refusals fail closed. On text success the last line is
 path; failure diagnostics go to standard error. JSON fields are `command`, `status`, `exit_code`,
 `base`, `guarded`, `guarded_root`, `output_dir`, `created` and `message`. JSON goes to standard output
 even on refusal. Check the exit status and `created` before using `output_dir`.
+
+## `dravux_probe.py`: find places to check
+
+```text
+python3 -B <skill-root>/scripts/dravux_probe.py [-h] [--json] source
+```
+
+`source` is one HTML, JSX, TSX, or CSS file. The file is read as text and never executed. Each line of
+output is a lead: a WCAG criterion, a line number, and what to confirm. A lead is not a finding, and
+zero leads is not a pass. `--json` emits the same leads as JSON.
+
+| Exit | Meaning |
+|---|---|
+| `0` | The file was read. The number of leads does not change the exit code. |
+| `2` | The file could not be read, or a usage error. |
+
+## Repository tools
+
+These need the engineering ZIP or a source checkout.
+
+| Command | What it does |
+|---|---|
+| `python3 -B scripts/verify_release.py` | Runs every offline release gate. `sh verify-release.sh` is the same thing on macOS and Linux. |
+| `python3 -B scripts/sync_version.py --check` | Fails if any file disagrees with the one package version. |
+| `python3 -B scripts/sync_version.py --set X.Y.Z` | Changes the version everywhere it appears. |
+| `python3 -B scripts/build_release.py --output-dir DIR` | Builds the release archives in a new folder outside the tree. |
+| `python3 -B scripts/export_site_facts.py --out FILE` | Writes version, criteria, and check counts as JSON for a website. |
+| `python3 -B scripts/make_agent_litmus_kit.py --out DIR` | Writes a folder for testing Dravux inside another agent. Without `--out` it only lists the contents. |
 
 ## Interpretation and limits
 
@@ -152,5 +204,5 @@ validator cannot run, label the answer `UNVALIDATED DRAFT — NOT A DRAVUX RESUL
 
 All validation stays offline. A hostname resolving to an internal IP can pass a literal URL check;
 DNS resolution is permanently outside the validator. Acquisition tooling must enforce the separate
-DNS/redirect policy in [SECURITY.md](../SECURITY.md). See [Quickstart](quickstart.md) for the full
-workflow and [Troubleshooting](troubleshooting.md) for refusals.
+DNS/redirect policy in [SECURITY.md](../SECURITY.md). See [Troubleshooting](troubleshooting.md) for
+refusals.

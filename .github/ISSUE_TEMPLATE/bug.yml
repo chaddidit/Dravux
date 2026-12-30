@@ -24,6 +24,7 @@ body:
         - Claude Code
         - Codex / ChatGPT desktop
         - Codex CLI
+        - Antigravity, Grok, or Copilot
         - Offline CLI / validators only
         - Docs / packaging
         - Other
@@ -33,6 +34,7 @@ body:
     id: version
     attributes:
       label: Package version
-      placeholder: "1.0.4"
+      description: The first line of `npx --yes dravux doctor` shows it.
+      placeholder: "for example 2.0.0"
     validations:
       required: true

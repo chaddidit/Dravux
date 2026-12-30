@@ -1,10 +1,10 @@
 {
   "$schema": "../../schemas/dravux-run.schema.json",
-  "run_contract_version": "1.2.0",
-  "package_version": "1.0.4",
+  "run_contract_version": "2.0.0",
+  "package_version": "2.0.0",
   "preflight": {
-    "preflight_version": "1.0.0",
-    "package_version": "1.0.4",
+    "preflight_version": "2.0.0",
+    "package_version": "2.0.0",
     "surface": {
       "provider": "Example provider",
       "product": "Example browser-controlled surface",
@@ -26,11 +26,12 @@
     "selected_mode": "INTERACTIVE",
     "limitation_acknowledged": false,
     "required_manual_checks": [
-      "keyboard",
-      "screen-reader",
-      "zoom-reflow",
-      "color-contrast-rendered",
-      "focus-order"
+      "keyboard-navigation",
+      "focus-order-and-visibility",
+      "screen-reader-semantics",
+      "contrast-and-color-use",
+      "zoom-reflow-and-text-spacing",
+      "content-purpose-and-alternatives"
     ],
     "next_action": "Repair or replace the interaction tooling, then repeat the audit from the beginning."
   },
@@ -53,7 +54,7 @@
     "error": "Scripted keyboard input stopped being delivered to the page after the first focus move, so the keyboard traversal never ran."
   },
   "report": {
-    "contract_version": "0.2.0",
+    "contract_version": "2.0.0",
     "audit_id": "DRV-EXECUTION-FAILED-INTERACTION-001",
     "target": {
       "name": "Example public homepage",
@@ -70,11 +71,12 @@
         "Every check that depended on the interaction tooling that failed."
       ],
       "required_manual_checks": [
-        "keyboard",
-        "screen-reader",
-        "zoom-reflow",
-        "color-contrast-rendered",
-        "focus-order"
+        "keyboard-navigation",
+        "focus-order-and-visibility",
+        "screen-reader-semantics",
+        "contrast-and-color-use",
+        "zoom-reflow-and-text-spacing",
+        "content-purpose-and-alternatives"
       ],
       "manual_checks_completed": [],
       "applicability_reason": null
@@ -105,7 +107,7 @@
       "started_at": "2026-07-21T15:02:00Z",
       "completed_at": "2026-07-21T15:04:30Z",
       "tooling": [
-        "Dravux operational contract 1.2.0",
+        "Dravux operational contract",
         "Example interactive browser session"
       ],
       "environment": "Example browser-controlled surface with sandboxed code execution and an interactive browser session"

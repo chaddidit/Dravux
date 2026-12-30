@@ -8,7 +8,7 @@ For a downloaded artifact, keep the archive unopened, calculate its digest with
 `shasum -a 256 <archive-name>`, and compare it with the exact matching line in the accompanying
 `SHA256SUMS.txt`. Do not extract, upload, install, or run it unless the digest matches. That
 fingerprint check catches corruption in transit; it does **not** prove who published the file.
-Dravux 1.0.4 has no cryptographic publisher signature.
+This release has no cryptographic publisher signature.
 **Publisher authenticity was not independently verified.**
 Details: [SECURITY.md](../SECURITY.md).
 
@@ -23,7 +23,7 @@ archive for an upload route.
 | `Codex-ChatGPT/` | The Codex or ChatGPT desktop app. | Guide; a downloadable release also includes `Dravux-OpenAI-Plugin-Source.zip` |
 
 Using Claude Code or the Codex command line instead? You do not need this folder. Run
-`sh install.sh` from the top of this package — see [Path 3 in START_HERE.md](../START_HERE.md).
+`npx --yes dravux setup` — see [Path 3 in START_HERE.md](../START_HERE.md).
 
 ## What these files are
 

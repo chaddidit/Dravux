@@ -115,16 +115,27 @@ class DemoTests(unittest.TestCase):
                 self.assertRegex(workflow, r"timeout-minutes: [1-9][0-9]*")
                 self.assertIn('PYTHONDONTWRITEBYTECODE: "1"', workflow)
                 self.assertIn('PYTHONUTF8: "1"', workflow)
-                self.assertNotRegex(workflow, r"uses:\s*actions/(?:checkout|setup-python)@v[0-9]")
+                for action in re.findall(r"uses:\s*(.+)", workflow):
+                    self.assertRegex(action, r"^[\w-]+/[\w-]+@[0-9a-f]{40} # v\d+\.\d+\.\d+$")
                 for line in workflow.splitlines():
                     if "python3 " in line:
                         self.assertIn("python3 -B ", line, line)
 
         matrix = root_workflow.split("matrix:", 1)[1].split("steps:", 1)[0]
         self.assertEqual(
-            re.findall(r"- os: ([^\s]+)\n\s+python-version: \"([^\"]+)\"", matrix),
-            [("ubuntu-24.04", "3.8"), ("ubuntu-latest", "3.13"), ("macos-latest", "3.13"), ("windows-latest", "3.13")],
+            re.findall(r"- \{ os: ([^\s,]+), python-version: \"([^\"]+)\", umask: \"([^\"]+)\" \}", matrix),
+            [
+                ("ubuntu-latest", "3.10", "022"),
+                ("ubuntu-latest", "3.13", "022"),
+                ("ubuntu-latest", "3.13", "002"),
+                ("macos-latest", "3.13", "022"),
+                ("windows-latest", "3.10", "022"),
+                ("windows-latest", "3.13", "022"),
+            ],
         )
+        self.assertIn("python -B scripts/verify_release.py", root_workflow)
+        self.assertIn("python -B scripts/sync_version.py --check", root_workflow)
+        self.assertIn('node-version: "20"', root_workflow)
         self.assertIn("python-version: ${{ matrix.python-version }}", root_workflow)
         self.assertIn("${{ runner.temp }}/dravux-report.json", demo_workflow)
         self.assertNotIn("/tmp/", demo_workflow)

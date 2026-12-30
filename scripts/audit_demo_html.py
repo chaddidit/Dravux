@@ -13,7 +13,6 @@ from typing import Dict, List, Optional, Tuple
 
 
 PACKAGE_ROOT = Path(__file__).resolve().parents[1]
-PACKAGE_VERSION = (PACKAGE_ROOT / "VERSION").read_text(encoding="utf-8").strip()
 REPORT_SCHEMA = PACKAGE_ROOT / "schemas" / "dravux-report.schema.json"
 SKILL_SCRIPTS = PACKAGE_ROOT / "plugins" / "dravux" / "skills" / "dravux" / "scripts"
 # Importing the skill's validator would otherwise leave a __pycache__ directory inside the
@@ -21,7 +20,7 @@ SKILL_SCRIPTS = PACKAGE_ROOT / "plugins" / "dravux" / "skills" / "dravux" / "scr
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(SKILL_SCRIPTS))
 
-from dravux_contract import validate_report  # noqa: E402
+from dravux_contract import CONTRACT_VERSION, SUPPORTED_WCAG_22_CRITERIA, validate_report  # noqa: E402
 
 
 class DemoParser(HTMLParser):
@@ -95,6 +94,7 @@ def _standard(criterion: str, fragment: str) -> Dict[str, str]:
         "name": "Web Content Accessibility Guidelines",
         "version": "2.2",
         "success_criterion": criterion,
+        "level": SUPPORTED_WCAG_22_CRITERIA[criterion]["level"],
         "url": f"https://www.w3.org/TR/WCAG22/#{fragment}",
     }
 
@@ -272,7 +272,7 @@ def audit_html(source: Path, state: str) -> Dict[str, object]:
     final = "VERIFIED FAIL" if findings else "INCOMPLETE"
     audit_slug = re.sub(r"[^A-Z0-9]+", "-", state.upper()).strip("-") or "STATE"
     report: Dict[str, object] = {
-        "contract_version": "0.2.0",
+        "contract_version": CONTRACT_VERSION,
         "audit_id": f"DRV-DEMO-{audit_slug}-001",
         "target": {
             "name": "Dravux synthetic GitHub demo page",
@@ -281,9 +281,15 @@ def audit_html(source: Path, state: str) -> Dict[str, object]:
             "input_type": "SOURCE_CODE",
         },
         "scope": {
+            "conformance_target": "WCAG22-AA",
             "included": ["page language", "image alt presence", "button text contrast", "button target size", "visible focus rule presence"],
             "excluded": ["browser runtime", "framework behavior", "external resources"],
-            "required_manual_checks": ["keyboard", "screen-reader", "zoom-reflow", "state-coverage"],
+            "required_manual_checks": [
+                "keyboard-navigation",
+                "screen-reader-semantics",
+                "zoom-reflow-and-text-spacing",
+                "custom:state-coverage",
+            ],
             "manual_checks_completed": [],
             "applicability_reason": None,
         },
@@ -301,7 +307,7 @@ def audit_html(source: Path, state: str) -> Dict[str, object]:
         "run": {
             "started_at": "1970-01-01T00:00:00Z",
             "completed_at": "1970-01-01T00:00:00Z",
-            "tooling": [f"Dravux demo HTML audit {PACKAGE_VERSION}", "Python standard library"],
+            "tooling": ["Dravux demo HTML audit", "Python standard library"],
             "environment": "Deterministic offline source fixture",
         },
     }

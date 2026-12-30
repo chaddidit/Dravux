@@ -1,32 +1,150 @@
 # Input Capabilities
 
-Choose the matching input class before running checks. For every class, document the exact tools used and preserve errors.
+Choose the input type, run the checks that fit it, and record the exact tools used. The check IDs are defined in [manual-checks.md](manual-checks.md).
 
-| Input | Automated checks | Required manual checks | Unsupported/limited | Required evidence | Error conditions |
-|---|---|---|---|---|---|
-| Live/local website | DOM/HTML rules, selected computed styles, document metadata, link/form/image presence, scanner output when available | Keyboard, focus sequence, screen reader, zoom/reflow, responsive/device states, motion, media, task completion | Authentication and dynamic states unless access is explicitly available; automation cannot establish full conformance | URL, viewport, state, timestamp, tool/version, selector/DOM excerpt, screenshot when helpful | Unreachable target, blocked auth, tool crash, incomplete render, unsupported browser state |
-| HTML/CSS/JS/TS/JSX/TSX | Static patterns, semantics, attributes, token values, deterministic tests, existing lint/scanner output | Runtime behavior, accessible names after render, focus, AT announcements, device/input modes | Generated/runtime semantics may differ from source; do not execute untrusted code by default | File/line, exact excerpt, build/runtime context, reproduction command | Parse/build failure, missing dependency, framework transform unavailable |
-| Markdown/structured content | Heading/link/image metadata, required fields, schema/JSON structure, plain-language heuristics | Meaning, hierarchy quality, link purpose, alt-text purpose, cognitive clarity | Heuristics are advisory unless a normative requirement applies to rendered output | File/line or JSON pointer, rendered context when available | Malformed input, missing schema/context, unsupported encoding |
-| SVG/image metadata | SVG parse, title/description/role/contrast values where deterministic, metadata presence | Image purpose, text alternative quality, visual meaning, complex diagram equivalence | Raster pixels alone do not reveal purpose; OCR is not semantics | File, element/attribute, rendered preview, use context | Corrupt file, unsupported format, missing use context |
-| PDF | Metadata/text extraction, tagged-structure inspection when a capable tool exists, visual rendering | Tags/reading order, document language, headings, links, tables, forms, zoom/reflow, AT behavior | Visual rendering alone cannot prove semantic accessibility; OCR text is not reading order | File hash/name, page, extractor/renderer, structural output, screenshot | Encrypted/corrupt PDF, missing semantic tool, extraction failure |
-| Screenshot/visual evidence | Dimensions, color sampling/contrast calculation, OCR as advisory | Meaning, state, interaction, reading order, content purpose, full-screen context | Cannot prove DOM, programmatic names, focus, keyboard, or AT support | Image file, crop/full context, state description, calculation inputs | Missing state/context, ambiguous pixels, compression/color-profile uncertainty |
-| GitHub artifact | Patch/source inspection, issue/PR/report schema, workflow syntax, scanner-result import | Runtime behavior, manual accessibility tests, code-review judgment, merge/release approval | A file integration supplies selected file names and contents only — no commit history, pull requests, or issues; those need a separate route. Do not mutate repositories or use tokens without explicit approval | Repo/ref/commit or local path, file/line, workflow/run source, report attachment | Missing checkout/artifact, permissions, stale ref, malformed scanner output |
-| Unsupported input | No fabricated check | Decide whether an export or alternate evidence source is acceptable | Binary/proprietary formats without a reader; inaccessible remote/session state | Input description and attempted capability check | Return automated `ERROR`; final `NOT APPLICABLE` only if genuinely out of declared scope, otherwise `INCOMPLETE` |
+| Input type | Automated checks | What they cannot show | Evidence to record | Errors to expect |
+|---|---|---|---|---|
+| `WEBSITE` | DOM and accessibility-tree rules, computed styles, metadata, scripted states | Full conformance, screen-reader quality, unvisited states | URL, viewport, state, time, tool and version, selector, excerpt | Unreachable page, blocked sign-in, incomplete render |
+| `SOURCE_CODE` | Static patterns, attributes, tokens, existing lint and tests | Names after render, focus, runtime semantics | File, line, exact excerpt, command | Parse or build failure, missing dependency |
+| `MARKDOWN`, `STRUCTURED_CONTENT` | Heading, link, and image metadata; schema checks | Meaning, link purpose, quality of alternatives | File and line, or JSON pointer | Malformed input, missing schema |
+| `SVG`, `IMAGE_METADATA` | Parsing, title, description, role, deterministic contrast | Purpose and equivalence; OCR is not semantics | File, element, rendered preview, use context | Corrupt file, missing context |
+| `PDF` | Metadata, tag structure, text extraction, rendering | Reading order from a picture or from OCR text | File hash, page, tool, structural output | Encryption, no tag-capable tool |
+| `SCREENSHOT` | Dimensions, color sampling, contrast calculation | DOM, names, focus, keyboard, or assistive technology | File, crop, state, calculation inputs | Missing state, compression, ambiguous pixels |
+| `GITHUB_ARTIFACT` | Diff, source, schema, workflow, and scanner-result inspection | Runtime behavior or whether the ref is in production | Repository, ref, commit, file and line, or run | Missing checkout, permissions, stale ref |
+| `UNSUPPORTED` | None | Everything | Description and the attempted reader | Always `ERROR | INCOMPLETE` |
 
-## Capability decision
+Never improvise a reader for a proprietary binary design file; classify it `UNSUPPORTED` and ask for a supported export. Do not run untrusted code to inspect it. When only part of an input can be evaluated, declare the rest in `scope.excluded`.
 
-If only part of an input can be evaluated, run `dravux_run.py preflight` before acquisition. Route deterministically to the strongest mode the session can actually supply, using the rules in [capability-matrix.md](capability-matrix.md); the declared acquisition capability is a ceiling, and declaring above it is a contract violation. A lower selected mode requires explicit user acknowledgement. Never silently narrow the scope or treat an unavailable check as passed.
+## Converted text (`SOURCE_TEXT`)
 
-Write no artifact into the skill folder, a source checkout, or an extracted release tree. Obtain a safe absolute directory from `dravux_run.py output-dir` first.
+For a public page without a browser or scanner, declare `SOURCE_TEXT` or `RAW_SOURCE` and get the user's acceptance before retrieval. Then follow the retrieval policy in [live-url-and-github.md](live-url-and-github.md).
 
-## Repository evidence
+`SOURCE_TEXT` supports text observations and potential advisory hypotheses only. Each finding must be `ADVISORY` with `standard` null, `LOW` confidence, a title that begins `Potential: `, and `SOURCE` or `TOOL_OUTPUT` evidence. The run ends `INCOMPLETE`. Converted text cannot establish attributes, landmarks, accessible names, DOM relationships, computed styles, contrast, keyboard behavior, announcements, responsive states, or motion.
 
-Repository access is its own capability layer, separate from both skill installation and live-page access. A file integration that syncs selected repository files does not supply commit history, pull requests, issues, reviews, or checks; a local checkout supplies history only when the clone contains it; pull request and issue records need the user's own authorized tooling or a rendered read of the page, which is page evidence rather than repository metadata. Read [github-evidence.md](github-evidence.md) before declaring any repository capability, and never treat green CI, a merged pull request, or an approving review as accessibility evidence.
+## Static probe
 
-## Source-only live mode
+```bash
+python3 <skill-root>/scripts/dravux_probe.py path/to/page.html
+```
 
-For a public unauthenticated URL without confirmed browser/scanner tooling, declare `SOURCE_TEXT` or `RAW_SOURCE` as the available mode and ask the user to accept it before retrieval. After acceptance, make one passive retrieval of the exact named page. Record the requested URL, redirect chain, final URL, response status, timestamp, retrieval tool/version, and content hash when available. Do not crawl links, authenticate, submit forms, activate controls, download unrelated assets, or mutate remote state.
+Add `--json` for machine-readable output. It reads HTML, CSS, JSX, and TSX without running them. It looks for a missing `lang`, `<title>`, or `alt`, blocked zoom, cancelled paste, removed focus outlines, clickable `<div>` and `<span>` elements, unlabelled inputs, missing `autocomplete` on personal fields, status text without a live region, and unnamed popovers. A lead is a place to look, not a finding, and zero leads is not a pass.
 
-Disable automatic redirect following. Before the initial URL is requested, inspect it and resolve its host; before following any redirect, inspect the next URL and resolve that host too. Continue only when DNS succeeds and every returned A and AAAA address is globally routable. If any lookup fails or any address is not global, stop and record `ACQUISITION_FAILED`. The offline validator checks the recorded literal URLs only: it performs no DNS, cannot prove that the recorded redirect chain is complete, and cannot eliminate DNS rebinding. The acquisition tool must enforce this rule immediately before each request.
+### Modern HTML that already works
 
-`SOURCE_TEXT` permits only retrieved-text observations and potential advisory hypotheses. It cannot establish HTML attributes, functioning landmarks, accessible names, DOM relationships, computed styles, contrast, keyboard behavior, assistive-technology output, responsive states, motion, or client-side state. A successful accepted lower-mode acquisition is not an automation `ERROR` merely because those higher-mode capabilities are absent; keep them excluded and end `INCOMPLETE`. Use `ERROR | INCOMPLETE` when acquisition or selected-mode execution fails.
+Do not ask for redundant ARIA or custom scripts when these native features are present:
+
+- `<dialog>` opened with `showModal()` supplies the dialog role, modality, focus containment, and Escape. It still needs an accessible name.
+- `popovertarget` and `commandfor` on a `<button>` supply the expanded state and focus return.
+- `inert` removes content from focus and the accessibility tree.
+
+Do look at these:
+
+- A generic `<div popover>` has no role or name of its own. It needs an explicit `role` and accessible name.
+- Attributes that are not yet Baseline, such as `interestfor` and `focusgroup`, need a fallback that works without them.
+
+## Rendered probes
+
+Use these only when the session has a rendered DOM. They assume the user's own Playwright and axe-core; Dravux bundles neither. Record the versions.
+
+### axe-core
+
+`target-size` is disabled by default, so ask for the WCAG 2.2 tags:
+
+```js
+const results = await new AxeBuilder({ page })
+  .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
+  .analyze();
+// results.violations: confirm each one, then record a finding.
+// results.incomplete: a person must review each one. It is never a pass.
+```
+
+### Media settings
+
+Repeat the visual checks in each setting, because a page can pass in one and fail in another:
+
+```js
+for (const media of [
+  { reducedMotion: 'reduce' },
+  { forcedColors: 'active' },
+  { contrast: 'more' },
+]) {
+  await page.emulateMedia({ reducedMotion: null, forcedColors: null, contrast: null, ...media });
+  await page.screenshot({ path: `${outputDir}/${Object.keys(media)[0]}.png`, fullPage: true });
+}
+```
+
+### Focus order and obscured focus (2.4.3, 2.4.7, 2.4.11)
+
+Walk the page forward, then backward. `hidden` marks a focused element with no visible point, which is a lead for 2.4.11:
+
+```js
+async function walk(page, key, limit = 200) {
+  const stops = [];
+  for (let index = 0; index < limit; index += 1) {
+    await page.keyboard.press(key);
+    const stop = await page.evaluate(() => {
+      const element = document.activeElement;
+      if (!element || element === document.body) return null;
+      const box = element.getBoundingClientRect();
+      const inset = (size) => Math.min(2, size / 2);
+      const points = [
+        [box.left + box.width / 2, box.top + box.height / 2],
+        [box.left + inset(box.width), box.top + inset(box.height)],
+        [box.right - inset(box.width), box.top + inset(box.height)],
+        [box.left + inset(box.width), box.bottom - inset(box.height)],
+        [box.right - inset(box.width), box.bottom - inset(box.height)],
+      ];
+      const visible = points.some(([x, y]) => {
+        const top = document.elementFromPoint(x, y);
+        return top && (element.contains(top) || top.contains(element));
+      });
+      return { html: element.outerHTML.slice(0, 120), hidden: !visible };
+    });
+    if (!stop) break;
+    stops.push(stop);
+  }
+  return stops;
+}
+const forward = await walk(page, 'Tab');
+const backward = await walk(page, 'Shift+Tab');
+```
+
+Sampling five points can miss a partly covered element. A person confirms every `hidden` result and the order itself.
+
+### Text spacing (1.4.12)
+
+Apply the four values together, then compare for clipped, overlapping, or missing text:
+
+```js
+await page.addStyleTag({ content: `
+  * { line-height: 1.5 !important; letter-spacing: 0.12em !important; word-spacing: 0.16em !important; }
+  p { margin-bottom: 2em !important; }
+` });
+const clipped = await page.evaluate(() => [...document.querySelectorAll('body *')]
+  .filter((element) => {
+    const style = getComputedStyle(element);
+    const cut = (overflow) => overflow === 'hidden' || overflow === 'clip';
+    return element.textContent.trim() && (
+      (cut(style.overflowY) && element.scrollHeight > element.clientHeight + 1) ||
+      (cut(style.overflowX) && element.scrollWidth > element.clientWidth + 1));
+  })
+  .map((element) => element.outerHTML.slice(0, 120)));
+```
+
+### Target size (2.5.8 and 2.5.5)
+
+2.5.8 is Level AA and asks for 24 by 24 CSS pixels. 2.5.5 is Level AAA and asks for 44 by 44, so a target between the two is `ADVISORY` unless the conformance target is `WCAG22-AAA`:
+
+```js
+const small = await page.evaluate(() => [...document.querySelectorAll(
+  'a[href], button, input:not([type=hidden]), select, textarea, summary, [role=button], [role=link], [tabindex]')]
+  .map((element) => ({ element, box: element.getBoundingClientRect() }))
+  .filter(({ box }) => box.width > 0 && box.height > 0 && (box.width < 44 || box.height < 44))
+  .map(({ element, box }) => ({
+    html: element.outerHTML.slice(0, 120),
+    size: `${Math.round(box.width)}x${Math.round(box.height)}`,
+    criterion: box.width < 24 || box.height < 24 ? '2.5.8' : '2.5.5',
+  })));
+```
+
+Before reporting 2.5.8, rule out its exceptions: enough spacing around the target, an equivalent control on the page, a target inside a sentence, a size set by the browser, and an essential presentation.

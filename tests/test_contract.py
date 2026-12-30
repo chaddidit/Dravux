@@ -142,9 +142,14 @@ class ContractTests(unittest.TestCase):
             )
         )
         self.assertIn(
-            "report.contract_version must be the supported version 0.2.0",
+            "report.contract_version must be the supported version 2.0.0",
             validate_report(report),
         )
+        legacy = json.loads(
+            (ROOT / "fixtures" / "hostile" / "legacy-0.2.0.invalid.json").read_text(encoding="utf-8")
+        )
+        self.assertEqual(legacy["contract_version"], "0.2.0")
+        self.assertIn("report.contract_version must be the supported version 2.0.0", validate_report(legacy))
 
     def test_manual_normative_failure_can_override_automated_pass(self):
         path = ROOT / "fixtures" / "failing" / "manual-fail-after-automation-pass.json"
@@ -173,15 +178,18 @@ class ContractTests(unittest.TestCase):
         self.assertIn("allowed only for MANUAL_OBSERVATION", "\n".join(validate_report(forbidden)))
 
         wrong_case = copy.deepcopy(report)
-        wrong_case["evidence_log"][1]["manual_check_id"] = "Keyboard"
+        check = wrong_case["evidence_log"][1]["manual_check_id"]
+        wrong_case["evidence_log"][1]["manual_check_id"] = check.capitalize()
         violations = "\n".join(validate_report(wrong_case))
-        self.assertIn('not declared: "Keyboard"', violations)
-        self.assertIn('matching MANUAL_OBSERVATION evidence: "keyboard"', violations)
+        self.assertIn(f'not declared: "{check.capitalize()}"', violations)
+        self.assertIn(f'matching MANUAL_OBSERVATION evidence: "{check}"', violations)
 
         generic = copy.deepcopy(report)
         generic["evidence_log"] = [generic["evidence_log"][0], generic["evidence_log"][1]]
         generic["evidence_log"][1]["description"] = "Keyboard and screen-reader checks both passed."
-        self.assertIn('matching MANUAL_OBSERVATION evidence: "screen-reader"', "\n".join(validate_report(generic)))
+        joined = "\n".join(validate_report(generic))
+        self.assertIn("matching MANUAL_OBSERVATION evidence: ", joined)
+        self.assertIn('"screen-reader-semantics"', joined)
 
         duplicate_observation = copy.deepcopy(report)
         duplicate_observation["evidence_log"].append(copy.deepcopy(duplicate_observation["evidence_log"][1]))
@@ -332,7 +340,7 @@ class ContractTests(unittest.TestCase):
         report["scope"]["required_manual_checks"] = []
         report["scope"]["manual_checks_completed"] = []
         report["findings"][0]["status"] = "VERIFIED"
-        self.assertIn("VERIFIED PASS cannot contain findings", "\n".join(validate_report(report)))
+        self.assertIn("VERIFIED PASS cannot contain normative findings", "\n".join(validate_report(report)))
 
     def test_not_applicable_requires_structured_not_applicable_error(self):
         report = json.loads((ROOT / "fixtures" / "passing" / "known-pass.json").read_text(encoding="utf-8"))

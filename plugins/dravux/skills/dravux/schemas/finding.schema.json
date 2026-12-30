@@ -1,6 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "Dravux finding",
+  "$comment": "scripts/sync_version.py generates $defs.wcag22Criterion and $defs.manualCheckId from the skill's Python registries.",
   "type": "object",
   "additionalProperties": false,
   "required": [
@@ -23,34 +24,17 @@
   ],
   "properties": {
     "finding_id": {"type": "string", "minLength": 1, "pattern": "^DRV-[A-Z0-9][A-Z0-9._-]*$"},
-    "target_and_state": {"type": "string", "minLength": 1, "pattern": "^[^\\u0000-\\u001f\\u007f\\u0085\\u2028\\u2029]*[^\\s\\u0000-\\u001f\\u007f\\u0085\\u2028\\u2029][^\\u0000-\\u001f\\u007f\\u0085\\u2028\\u2029]*$"},
+    "target_and_state": {"$ref": "#/$defs/safeString"},
     "input_type": {"$ref": "#/$defs/inputType"},
-    "standard": {
-      "oneOf": [
-        {"type": "null"},
-        {"$ref": "#/$defs/standard"}
-      ]
-    },
+    "standard": {"oneOf": [{"type": "null"}, {"$ref": "#/$defs/standard"}]},
     "classification": {"enum": ["NORMATIVE", "ADVISORY"]},
     "severity": {"enum": ["CRITICAL", "HIGH", "MEDIUM", "LOW", "INFO"]},
-    "title": {"type": "string", "minLength": 1, "pattern": "^[^\\u0000-\\u001f\\u007f\\u0085\\u2028\\u2029]*[^\\s\\u0000-\\u001f\\u007f\\u0085\\u2028\\u2029][^\\u0000-\\u001f\\u007f\\u0085\\u2028\\u2029]*$"},
-    "evidence": {
-      "type": "array",
-      "minItems": 1,
-      "items": {"$ref": "#/$defs/evidence"}
-    },
-    "reproduction_steps": {
-      "type": "array",
-      "minItems": 1,
-      "items": {"type": "string", "minLength": 1, "pattern": "^[^\\u0000-\\u001f\\u007f\\u0085\\u2028\\u2029]*[^\\s\\u0000-\\u001f\\u007f\\u0085\\u2028\\u2029][^\\u0000-\\u001f\\u007f\\u0085\\u2028\\u2029]*$"}
-    },
-    "user_impact": {"type": "string", "minLength": 1, "pattern": "^[^\\u0000-\\u001f\\u007f\\u0085\\u2028\\u2029]*[^\\s\\u0000-\\u001f\\u007f\\u0085\\u2028\\u2029][^\\u0000-\\u001f\\u007f\\u0085\\u2028\\u2029]*$"},
-    "recommended_repair": {"type": "string", "minLength": 1, "pattern": "^[^\\u0000-\\u001f\\u007f\\u0085\\u2028\\u2029]*[^\\s\\u0000-\\u001f\\u007f\\u0085\\u2028\\u2029][^\\u0000-\\u001f\\u007f\\u0085\\u2028\\u2029]*$"},
-    "verification_steps": {
-      "type": "array",
-      "minItems": 1,
-      "items": {"type": "string", "minLength": 1, "pattern": "^[^\\u0000-\\u001f\\u007f\\u0085\\u2028\\u2029]*[^\\s\\u0000-\\u001f\\u007f\\u0085\\u2028\\u2029][^\\u0000-\\u001f\\u007f\\u0085\\u2028\\u2029]*$"}
-    },
+    "title": {"$ref": "#/$defs/safeString"},
+    "evidence": {"type": "array", "minItems": 1, "items": {"$ref": "#/$defs/evidence"}},
+    "reproduction_steps": {"type": "array", "minItems": 1, "items": {"$ref": "#/$defs/safeString"}},
+    "user_impact": {"$ref": "#/$defs/safeString"},
+    "recommended_repair": {"$ref": "#/$defs/safeString"},
+    "verification_steps": {"type": "array", "minItems": 1, "items": {"$ref": "#/$defs/safeString"}},
     "confidence": {"enum": ["HIGH", "MEDIUM", "LOW"]},
     "manual_review_required": {"type": "boolean"},
     "source": {"$ref": "#/$defs/source"},
@@ -61,9 +45,7 @@
       "if": {"properties": {"classification": {"const": "NORMATIVE"}}},
       "then": {
         "properties": {
-          "standard": {
-            "$ref": "#/$defs/normativeStandard"
-          },
+          "standard": {"$ref": "#/$defs/normativeStandard"},
           "source": {
             "allOf": [
               {"$ref": "#/$defs/source"},
@@ -72,31 +54,41 @@
           }
         }
       }
+    },
+    {
+      "$comment": "An advisory finding may leave standard null, but a WCAG 2.2 citation must still name a real criterion, anchor, and level.",
+      "if": {
+        "properties": {
+          "standard": {
+            "type": "object",
+            "required": ["name", "version"],
+            "properties": {"name": {"const": "Web Content Accessibility Guidelines"}, "version": {"const": "2.2"}}
+          }
+        }
+      },
+      "then": {"properties": {"standard": {"$ref": "#/$defs/normativeStandard"}}}
     }
   ],
   "$defs": {
-    "inputType": {
-      "enum": [
-        "WEBSITE",
-        "SOURCE_CODE",
-        "MARKDOWN",
-        "STRUCTURED_CONTENT",
-        "SVG",
-        "IMAGE_METADATA",
-        "PDF",
-        "SCREENSHOT",
-        "GITHUB_ARTIFACT",
-        "UNSUPPORTED"
-      ]
+    "safeString": {
+      "$comment": "Visible single-line text: no control, line-break, or bidirectional characters.",
+      "type": "string",
+      "minLength": 1,
+      "pattern": "^[^\\u0000-\\u001f\\u007f-\\u009f\\u061c\\u200e\\u200f\\u2028-\\u202e\\u2066-\\u2069]*[^\\s\\u0000-\\u001f\\u007f-\\u009f\\u061c\\u200e\\u200f\\u2028-\\u202e\\u2066-\\u2069][^\\u0000-\\u001f\\u007f-\\u009f\\u061c\\u200e\\u200f\\u2028-\\u202e\\u2066-\\u2069]*$"
     },
+    "inputType": {
+      "enum": ["WEBSITE", "SOURCE_CODE", "MARKDOWN", "STRUCTURED_CONTENT", "SVG", "IMAGE_METADATA", "PDF", "SCREENSHOT", "GITHUB_ARTIFACT", "UNSUPPORTED"]
+    },
+    "manualCheckId": {"anyOf": [{"enum": ["keyboard-navigation", "focus-order-and-visibility", "pointer-and-touch-inputs", "forms-errors-and-auth", "screen-reader-semantics", "bypass-and-navigation-consistency", "contrast-and-color-use", "zoom-reflow-and-text-spacing", "motion-timing-and-flashing", "time-based-media", "content-purpose-and-alternatives", "cognitive-clarity-and-i18n", "pdf-structure-and-at", "svg-and-visual-equivalence", "design-intent-vs-production", "disabled-user-testing"]}, {"type": "string", "pattern": "^custom:[a-z0-9]+(?:-[a-z0-9]+)*$"}]},
     "standard": {
       "type": "object",
       "additionalProperties": false,
       "required": ["name", "version", "success_criterion", "url"],
       "properties": {
-        "name": {"type": "string", "minLength": 1, "pattern": "^[^\\u0000-\\u001f\\u007f\\u0085\\u2028\\u2029]*[^\\s\\u0000-\\u001f\\u007f\\u0085\\u2028\\u2029][^\\u0000-\\u001f\\u007f\\u0085\\u2028\\u2029]*$"},
-        "version": {"type": "string", "minLength": 1, "pattern": "^[^\\u0000-\\u001f\\u007f\\u0085\\u2028\\u2029]*[^\\s\\u0000-\\u001f\\u007f\\u0085\\u2028\\u2029][^\\u0000-\\u001f\\u007f\\u0085\\u2028\\u2029]*$"},
-        "success_criterion": {"type": "string", "minLength": 1, "pattern": "^[^\\u0000-\\u001f\\u007f\\u0085\\u2028\\u2029]*[^\\s\\u0000-\\u001f\\u007f\\u0085\\u2028\\u2029][^\\u0000-\\u001f\\u007f\\u0085\\u2028\\u2029]*$"},
+        "name": {"$ref": "#/$defs/safeString"},
+        "version": {"$ref": "#/$defs/safeString"},
+        "success_criterion": {"$ref": "#/$defs/safeString"},
+        "level": {"enum": ["A", "AA", "AAA"]},
         "url": {"type": "string", "format": "uri", "pattern": "^https?://[A-Za-z0-9.-]+(?::[0-9]+)?(?:[/?#][^\\s]*)?$"}
       }
     },
@@ -104,33 +96,103 @@
       "allOf": [
         {"$ref": "#/$defs/standard"},
         {
+          "required": ["level"],
           "properties": {
             "name": {"const": "Web Content Accessibility Guidelines"},
             "version": {"const": "2.2"}
-          },
-          "oneOf": [
-            {"properties": {"success_criterion": {"const": "1.1.1 Non-text Content"}, "url": {"const": "https://www.w3.org/TR/WCAG22/#non-text-content"}}},
-            {"properties": {"success_criterion": {"const": "1.2.2 Captions (Prerecorded)"}, "url": {"const": "https://www.w3.org/TR/WCAG22/#captions-prerecorded"}}},
-            {"properties": {"success_criterion": {"const": "1.3.1 Info and Relationships"}, "url": {"const": "https://www.w3.org/TR/WCAG22/#info-and-relationships"}}},
-            {"properties": {"success_criterion": {"const": "1.4.1 Use of Color"}, "url": {"const": "https://www.w3.org/TR/WCAG22/#use-of-color"}}},
-            {"properties": {"success_criterion": {"const": "1.4.3 Contrast (Minimum)"}, "url": {"const": "https://www.w3.org/TR/WCAG22/#contrast-minimum"}}},
-            {"properties": {"success_criterion": {"const": "1.4.10 Reflow"}, "url": {"const": "https://www.w3.org/TR/WCAG22/#reflow"}}},
-            {"properties": {"success_criterion": {"const": "1.4.11 Non-text Contrast"}, "url": {"const": "https://www.w3.org/TR/WCAG22/#non-text-contrast"}}},
-            {"properties": {"success_criterion": {"const": "1.4.13 Content on Hover or Focus"}, "url": {"const": "https://www.w3.org/TR/WCAG22/#content-on-hover-or-focus"}}},
-            {"properties": {"success_criterion": {"const": "2.1.1 Keyboard"}, "url": {"const": "https://www.w3.org/TR/WCAG22/#keyboard"}}},
-            {"properties": {"success_criterion": {"const": "2.1.2 No Keyboard Trap"}, "url": {"const": "https://www.w3.org/TR/WCAG22/#no-keyboard-trap"}}},
-            {"properties": {"success_criterion": {"const": "2.4.3 Focus Order"}, "url": {"const": "https://www.w3.org/TR/WCAG22/#focus-order"}}},
-            {"properties": {"success_criterion": {"const": "2.4.7 Focus Visible"}, "url": {"const": "https://www.w3.org/TR/WCAG22/#focus-visible"}}},
-            {"properties": {"success_criterion": {"const": "2.4.11 Focus Not Obscured (Minimum)"}, "url": {"const": "https://www.w3.org/TR/WCAG22/#focus-not-obscured-minimum"}}},
-            {"properties": {"success_criterion": {"const": "2.5.8 Target Size (Minimum)"}, "url": {"const": "https://www.w3.org/TR/WCAG22/#target-size-minimum"}}},
-            {"properties": {"success_criterion": {"const": "3.1.1 Language of Page"}, "url": {"const": "https://www.w3.org/TR/WCAG22/#language-of-page"}}},
-            {"properties": {"success_criterion": {"const": "3.2.1 On Focus"}, "url": {"const": "https://www.w3.org/TR/WCAG22/#on-focus"}}},
-            {"properties": {"success_criterion": {"const": "3.2.2 On Input"}, "url": {"const": "https://www.w3.org/TR/WCAG22/#on-input"}}},
-            {"properties": {"success_criterion": {"const": "3.3.1 Error Identification"}, "url": {"const": "https://www.w3.org/TR/WCAG22/#error-identification"}}},
-            {"properties": {"success_criterion": {"const": "3.3.2 Labels or Instructions"}, "url": {"const": "https://www.w3.org/TR/WCAG22/#labels-or-instructions"}}},
-            {"properties": {"success_criterion": {"const": "4.1.2 Name, Role, Value"}, "url": {"const": "https://www.w3.org/TR/WCAG22/#name-role-value"}}}
-          ]
-        }
+          }
+        },
+        {"$ref": "#/$defs/wcag22Criterion"}
+      ]
+    },
+    "wcag22Criterion": {
+      "oneOf": [
+        {"properties": {"success_criterion": {"const": "1.1.1 Non-text Content"}, "level": {"const": "A"}, "url": {"const": "https://www.w3.org/TR/WCAG22/#non-text-content"}}},
+        {"properties": {"success_criterion": {"const": "1.2.1 Audio-only and Video-only (Prerecorded)"}, "level": {"const": "A"}, "url": {"const": "https://www.w3.org/TR/WCAG22/#audio-only-and-video-only-prerecorded"}}},
+        {"properties": {"success_criterion": {"const": "1.2.2 Captions (Prerecorded)"}, "level": {"const": "A"}, "url": {"const": "https://www.w3.org/TR/WCAG22/#captions-prerecorded"}}},
+        {"properties": {"success_criterion": {"const": "1.2.3 Audio Description or Media Alternative (Prerecorded)"}, "level": {"const": "A"}, "url": {"const": "https://www.w3.org/TR/WCAG22/#audio-description-or-media-alternative-prerecorded"}}},
+        {"properties": {"success_criterion": {"const": "1.2.4 Captions (Live)"}, "level": {"const": "AA"}, "url": {"const": "https://www.w3.org/TR/WCAG22/#captions-live"}}},
+        {"properties": {"success_criterion": {"const": "1.2.5 Audio Description (Prerecorded)"}, "level": {"const": "AA"}, "url": {"const": "https://www.w3.org/TR/WCAG22/#audio-description-prerecorded"}}},
+        {"properties": {"success_criterion": {"const": "1.2.6 Sign Language (Prerecorded)"}, "level": {"const": "AAA"}, "url": {"const": "https://www.w3.org/TR/WCAG22/#sign-language-prerecorded"}}},
+        {"properties": {"success_criterion": {"const": "1.2.7 Extended Audio Description (Prerecorded)"}, "level": {"const": "AAA"}, "url": {"const": "https://www.w3.org/TR/WCAG22/#extended-audio-description-prerecorded"}}},
+        {"properties": {"success_criterion": {"const": "1.2.8 Media Alternative (Prerecorded)"}, "level": {"const": "AAA"}, "url": {"const": "https://www.w3.org/TR/WCAG22/#media-alternative-prerecorded"}}},
+        {"properties": {"success_criterion": {"const": "1.2.9 Audio-only (Live)"}, "level": {"const": "AAA"}, "url": {"const": "https://www.w3.org/TR/WCAG22/#audio-only-live"}}},
+        {"properties": {"success_criterion": {"const": "1.3.1 Info and Relationships"}, "level": {"const": "A"}, "url": {"const": "https://www.w3.org/TR/WCAG22/#info-and-relationships"}}},
+        {"properties": {"success_criterion": {"const": "1.3.2 Meaningful Sequence"}, "level": {"const": "A"}, "url": {"const": "https://www.w3.org/TR/WCAG22/#meaningful-sequence"}}},
+        {"properties": {"success_criterion": {"const": "1.3.3 Sensory Characteristics"}, "level": {"const": "A"}, "url": {"const": "https://www.w3.org/TR/WCAG22/#sensory-characteristics"}}},
+        {"properties": {"success_criterion": {"const": "1.3.4 Orientation"}, "level": {"const": "AA"}, "url": {"const": "https://www.w3.org/TR/WCAG22/#orientation"}}},
+        {"properties": {"success_criterion": {"const": "1.3.5 Identify Input Purpose"}, "level": {"const": "AA"}, "url": {"const": "https://www.w3.org/TR/WCAG22/#identify-input-purpose"}}},
+        {"properties": {"success_criterion": {"const": "1.3.6 Identify Purpose"}, "level": {"const": "AAA"}, "url": {"const": "https://www.w3.org/TR/WCAG22/#identify-purpose"}}},
+        {"properties": {"success_criterion": {"const": "1.4.1 Use of Color"}, "level": {"const": "A"}, "url": {"const": "https://www.w3.org/TR/WCAG22/#use-of-color"}}},
+        {"properties": {"success_criterion": {"const": "1.4.2 Audio Control"}, "level": {"const": "A"}, "url": {"const": "https://www.w3.org/TR/WCAG22/#audio-control"}}},
+        {"properties": {"success_criterion": {"const": "1.4.3 Contrast (Minimum)"}, "level": {"const": "AA"}, "url": {"const": "https://www.w3.org/TR/WCAG22/#contrast-minimum"}}},
+        {"properties": {"success_criterion": {"const": "1.4.4 Resize Text"}, "level": {"const": "AA"}, "url": {"const": "https://www.w3.org/TR/WCAG22/#resize-text"}}},
+        {"properties": {"success_criterion": {"const": "1.4.5 Images of Text"}, "level": {"const": "AA"}, "url": {"const": "https://www.w3.org/TR/WCAG22/#images-of-text"}}},
+        {"properties": {"success_criterion": {"const": "1.4.6 Contrast (Enhanced)"}, "level": {"const": "AAA"}, "url": {"const": "https://www.w3.org/TR/WCAG22/#contrast-enhanced"}}},
+        {"properties": {"success_criterion": {"const": "1.4.7 Low or No Background Audio"}, "level": {"const": "AAA"}, "url": {"const": "https://www.w3.org/TR/WCAG22/#low-or-no-background-audio"}}},
+        {"properties": {"success_criterion": {"const": "1.4.8 Visual Presentation"}, "level": {"const": "AAA"}, "url": {"const": "https://www.w3.org/TR/WCAG22/#visual-presentation"}}},
+        {"properties": {"success_criterion": {"const": "1.4.9 Images of Text (No Exception)"}, "level": {"const": "AAA"}, "url": {"const": "https://www.w3.org/TR/WCAG22/#images-of-text-no-exception"}}},
+        {"properties": {"success_criterion": {"const": "1.4.10 Reflow"}, "level": {"const": "AA"}, "url": {"const": "https://www.w3.org/TR/WCAG22/#reflow"}}},
+        {"properties": {"success_criterion": {"const": "1.4.11 Non-text Contrast"}, "level": {"const": "AA"}, "url": {"const": "https://www.w3.org/TR/WCAG22/#non-text-contrast"}}},
+        {"properties": {"success_criterion": {"const": "1.4.12 Text Spacing"}, "level": {"const": "AA"}, "url": {"const": "https://www.w3.org/TR/WCAG22/#text-spacing"}}},
+        {"properties": {"success_criterion": {"const": "1.4.13 Content on Hover or Focus"}, "level": {"const": "AA"}, "url": {"const": "https://www.w3.org/TR/WCAG22/#content-on-hover-or-focus"}}},
+        {"properties": {"success_criterion": {"const": "2.1.1 Keyboard"}, "level": {"const": "A"}, "url": {"const": "https://www.w3.org/TR/WCAG22/#keyboard"}}},
+        {"properties": {"success_criterion": {"const": "2.1.2 No Keyboard Trap"}, "level": {"const": "A"}, "url": {"const": "https://www.w3.org/TR/WCAG22/#no-keyboard-trap"}}},
+        {"properties": {"success_criterion": {"const": "2.1.3 Keyboard (No Exception)"}, "level": {"const": "AAA"}, "url": {"const": "https://www.w3.org/TR/WCAG22/#keyboard-no-exception"}}},
+        {"properties": {"success_criterion": {"const": "2.1.4 Character Key Shortcuts"}, "level": {"const": "A"}, "url": {"const": "https://www.w3.org/TR/WCAG22/#character-key-shortcuts"}}},
+        {"properties": {"success_criterion": {"const": "2.2.1 Timing Adjustable"}, "level": {"const": "A"}, "url": {"const": "https://www.w3.org/TR/WCAG22/#timing-adjustable"}}},
+        {"properties": {"success_criterion": {"const": "2.2.2 Pause, Stop, Hide"}, "level": {"const": "A"}, "url": {"const": "https://www.w3.org/TR/WCAG22/#pause-stop-hide"}}},
+        {"properties": {"success_criterion": {"const": "2.2.3 No Timing"}, "level": {"const": "AAA"}, "url": {"const": "https://www.w3.org/TR/WCAG22/#no-timing"}}},
+        {"properties": {"success_criterion": {"const": "2.2.4 Interruptions"}, "level": {"const": "AAA"}, "url": {"const": "https://www.w3.org/TR/WCAG22/#interruptions"}}},
+        {"properties": {"success_criterion": {"const": "2.2.5 Re-authenticating"}, "level": {"const": "AAA"}, "url": {"const": "https://www.w3.org/TR/WCAG22/#re-authenticating"}}},
+        {"properties": {"success_criterion": {"const": "2.2.6 Timeouts"}, "level": {"const": "AAA"}, "url": {"const": "https://www.w3.org/TR/WCAG22/#timeouts"}}},
+        {"properties": {"success_criterion": {"const": "2.3.1 Three Flashes or Below Threshold"}, "level": {"const": "A"}, "url": {"const": "https://www.w3.org/TR/WCAG22/#three-flashes-or-below-threshold"}}},
+        {"properties": {"success_criterion": {"const": "2.3.2 Three Flashes"}, "level": {"const": "AAA"}, "url": {"const": "https://www.w3.org/TR/WCAG22/#three-flashes"}}},
+        {"properties": {"success_criterion": {"const": "2.3.3 Animation from Interactions"}, "level": {"const": "AAA"}, "url": {"const": "https://www.w3.org/TR/WCAG22/#animation-from-interactions"}}},
+        {"properties": {"success_criterion": {"const": "2.4.1 Bypass Blocks"}, "level": {"const": "A"}, "url": {"const": "https://www.w3.org/TR/WCAG22/#bypass-blocks"}}},
+        {"properties": {"success_criterion": {"const": "2.4.2 Page Titled"}, "level": {"const": "A"}, "url": {"const": "https://www.w3.org/TR/WCAG22/#page-titled"}}},
+        {"properties": {"success_criterion": {"const": "2.4.3 Focus Order"}, "level": {"const": "A"}, "url": {"const": "https://www.w3.org/TR/WCAG22/#focus-order"}}},
+        {"properties": {"success_criterion": {"const": "2.4.4 Link Purpose (In Context)"}, "level": {"const": "A"}, "url": {"const": "https://www.w3.org/TR/WCAG22/#link-purpose-in-context"}}},
+        {"properties": {"success_criterion": {"const": "2.4.5 Multiple Ways"}, "level": {"const": "AA"}, "url": {"const": "https://www.w3.org/TR/WCAG22/#multiple-ways"}}},
+        {"properties": {"success_criterion": {"const": "2.4.6 Headings and Labels"}, "level": {"const": "AA"}, "url": {"const": "https://www.w3.org/TR/WCAG22/#headings-and-labels"}}},
+        {"properties": {"success_criterion": {"const": "2.4.7 Focus Visible"}, "level": {"const": "AA"}, "url": {"const": "https://www.w3.org/TR/WCAG22/#focus-visible"}}},
+        {"properties": {"success_criterion": {"const": "2.4.8 Location"}, "level": {"const": "AAA"}, "url": {"const": "https://www.w3.org/TR/WCAG22/#location"}}},
+        {"properties": {"success_criterion": {"const": "2.4.9 Link Purpose (Link Only)"}, "level": {"const": "AAA"}, "url": {"const": "https://www.w3.org/TR/WCAG22/#link-purpose-link-only"}}},
+        {"properties": {"success_criterion": {"const": "2.4.10 Section Headings"}, "level": {"const": "AAA"}, "url": {"const": "https://www.w3.org/TR/WCAG22/#section-headings"}}},
+        {"properties": {"success_criterion": {"const": "2.4.11 Focus Not Obscured (Minimum)"}, "level": {"const": "AA"}, "url": {"const": "https://www.w3.org/TR/WCAG22/#focus-not-obscured-minimum"}}},
+        {"properties": {"success_criterion": {"const": "2.4.12 Focus Not Obscured (Enhanced)"}, "level": {"const": "AAA"}, "url": {"const": "https://www.w3.org/TR/WCAG22/#focus-not-obscured-enhanced"}}},
+        {"properties": {"success_criterion": {"const": "2.4.13 Focus Appearance"}, "level": {"const": "AAA"}, "url": {"const": "https://www.w3.org/TR/WCAG22/#focus-appearance"}}},
+        {"properties": {"success_criterion": {"const": "2.5.1 Pointer Gestures"}, "level": {"const": "A"}, "url": {"const": "https://www.w3.org/TR/WCAG22/#pointer-gestures"}}},
+        {"properties": {"success_criterion": {"const": "2.5.2 Pointer Cancellation"}, "level": {"const": "A"}, "url": {"const": "https://www.w3.org/TR/WCAG22/#pointer-cancellation"}}},
+        {"properties": {"success_criterion": {"const": "2.5.3 Label in Name"}, "level": {"const": "A"}, "url": {"const": "https://www.w3.org/TR/WCAG22/#label-in-name"}}},
+        {"properties": {"success_criterion": {"const": "2.5.4 Motion Actuation"}, "level": {"const": "A"}, "url": {"const": "https://www.w3.org/TR/WCAG22/#motion-actuation"}}},
+        {"properties": {"success_criterion": {"const": "2.5.5 Target Size (Enhanced)"}, "level": {"const": "AAA"}, "url": {"const": "https://www.w3.org/TR/WCAG22/#target-size-enhanced"}}},
+        {"properties": {"success_criterion": {"const": "2.5.6 Concurrent Input Mechanisms"}, "level": {"const": "AAA"}, "url": {"const": "https://www.w3.org/TR/WCAG22/#concurrent-input-mechanisms"}}},
+        {"properties": {"success_criterion": {"const": "2.5.7 Dragging Movements"}, "level": {"const": "AA"}, "url": {"const": "https://www.w3.org/TR/WCAG22/#dragging-movements"}}},
+        {"properties": {"success_criterion": {"const": "2.5.8 Target Size (Minimum)"}, "level": {"const": "AA"}, "url": {"const": "https://www.w3.org/TR/WCAG22/#target-size-minimum"}}},
+        {"properties": {"success_criterion": {"const": "3.1.1 Language of Page"}, "level": {"const": "A"}, "url": {"const": "https://www.w3.org/TR/WCAG22/#language-of-page"}}},
+        {"properties": {"success_criterion": {"const": "3.1.2 Language of Parts"}, "level": {"const": "AA"}, "url": {"const": "https://www.w3.org/TR/WCAG22/#language-of-parts"}}},
+        {"properties": {"success_criterion": {"const": "3.1.3 Unusual Words"}, "level": {"const": "AAA"}, "url": {"const": "https://www.w3.org/TR/WCAG22/#unusual-words"}}},
+        {"properties": {"success_criterion": {"const": "3.1.4 Abbreviations"}, "level": {"const": "AAA"}, "url": {"const": "https://www.w3.org/TR/WCAG22/#abbreviations"}}},
+        {"properties": {"success_criterion": {"const": "3.1.5 Reading Level"}, "level": {"const": "AAA"}, "url": {"const": "https://www.w3.org/TR/WCAG22/#reading-level"}}},
+        {"properties": {"success_criterion": {"const": "3.1.6 Pronunciation"}, "level": {"const": "AAA"}, "url": {"const": "https://www.w3.org/TR/WCAG22/#pronunciation"}}},
+        {"properties": {"success_criterion": {"const": "3.2.1 On Focus"}, "level": {"const": "A"}, "url": {"const": "https://www.w3.org/TR/WCAG22/#on-focus"}}},
+        {"properties": {"success_criterion": {"const": "3.2.2 On Input"}, "level": {"const": "A"}, "url": {"const": "https://www.w3.org/TR/WCAG22/#on-input"}}},
+        {"properties": {"success_criterion": {"const": "3.2.3 Consistent Navigation"}, "level": {"const": "AA"}, "url": {"const": "https://www.w3.org/TR/WCAG22/#consistent-navigation"}}},
+        {"properties": {"success_criterion": {"const": "3.2.4 Consistent Identification"}, "level": {"const": "AA"}, "url": {"const": "https://www.w3.org/TR/WCAG22/#consistent-identification"}}},
+        {"properties": {"success_criterion": {"const": "3.2.5 Change on Request"}, "level": {"const": "AAA"}, "url": {"const": "https://www.w3.org/TR/WCAG22/#change-on-request"}}},
+        {"properties": {"success_criterion": {"const": "3.2.6 Consistent Help"}, "level": {"const": "A"}, "url": {"const": "https://www.w3.org/TR/WCAG22/#consistent-help"}}},
+        {"properties": {"success_criterion": {"const": "3.3.1 Error Identification"}, "level": {"const": "A"}, "url": {"const": "https://www.w3.org/TR/WCAG22/#error-identification"}}},
+        {"properties": {"success_criterion": {"const": "3.3.2 Labels or Instructions"}, "level": {"const": "A"}, "url": {"const": "https://www.w3.org/TR/WCAG22/#labels-or-instructions"}}},
+        {"properties": {"success_criterion": {"const": "3.3.3 Error Suggestion"}, "level": {"const": "AA"}, "url": {"const": "https://www.w3.org/TR/WCAG22/#error-suggestion"}}},
+        {"properties": {"success_criterion": {"const": "3.3.4 Error Prevention (Legal, Financial, Data)"}, "level": {"const": "AA"}, "url": {"const": "https://www.w3.org/TR/WCAG22/#error-prevention-legal-financial-data"}}},
+        {"properties": {"success_criterion": {"const": "3.3.5 Help"}, "level": {"const": "AAA"}, "url": {"const": "https://www.w3.org/TR/WCAG22/#help"}}},
+        {"properties": {"success_criterion": {"const": "3.3.6 Error Prevention (All)"}, "level": {"const": "AAA"}, "url": {"const": "https://www.w3.org/TR/WCAG22/#error-prevention-all"}}},
+        {"properties": {"success_criterion": {"const": "3.3.7 Redundant Entry"}, "level": {"const": "A"}, "url": {"const": "https://www.w3.org/TR/WCAG22/#redundant-entry"}}},
+        {"properties": {"success_criterion": {"const": "3.3.8 Accessible Authentication (Minimum)"}, "level": {"const": "AA"}, "url": {"const": "https://www.w3.org/TR/WCAG22/#accessible-authentication-minimum"}}},
+        {"properties": {"success_criterion": {"const": "3.3.9 Accessible Authentication (Enhanced)"}, "level": {"const": "AAA"}, "url": {"const": "https://www.w3.org/TR/WCAG22/#accessible-authentication-enhanced"}}},
+        {"properties": {"success_criterion": {"const": "4.1.2 Name, Role, Value"}, "level": {"const": "A"}, "url": {"const": "https://www.w3.org/TR/WCAG22/#name-role-value"}}},
+        {"properties": {"success_criterion": {"const": "4.1.3 Status Messages"}, "level": {"const": "AA"}, "url": {"const": "https://www.w3.org/TR/WCAG22/#status-messages"}}}
       ]
     },
     "evidence": {
@@ -139,18 +201,38 @@
       "required": ["type", "description", "locator"],
       "properties": {
         "type": {"enum": ["DOM", "SOURCE", "SCREENSHOT", "TOOL_OUTPUT", "COMMAND_OUTPUT", "MANUAL_OBSERVATION", "DOCUMENT_STRUCTURE"]},
-        "description": {"type": "string", "minLength": 1, "pattern": "^[^\\u0000-\\u001f\\u007f\\u0085\\u2028\\u2029]*[^\\s\\u0000-\\u001f\\u007f\\u0085\\u2028\\u2029][^\\u0000-\\u001f\\u007f\\u0085\\u2028\\u2029]*$"},
-        "locator": {"type": "string", "minLength": 1, "pattern": "^[^\\u0000-\\u001f\\u007f\\u0085\\u2028\\u2029]*[^\\s\\u0000-\\u001f\\u007f\\u0085\\u2028\\u2029][^\\u0000-\\u001f\\u007f\\u0085\\u2028\\u2029]*$"},
-        "manual_check_id": {"type": "string", "minLength": 1, "pattern": "^[^\\u0000-\\u001f\\u007f\\u0085\\u2028\\u2029]*[^\\s\\u0000-\\u001f\\u007f\\u0085\\u2028\\u2029][^\\u0000-\\u001f\\u007f\\u0085\\u2028\\u2029]*$"}
+        "description": {"$ref": "#/$defs/safeString"},
+        "locator": {"$ref": "#/$defs/safeString"},
+        "manual_check_id": {"$ref": "#/$defs/manualCheckId"},
+        "tester": {"$ref": "#/$defs/safeString"},
+        "environment": {"$ref": "#/$defs/safeString"},
+        "viewport": {"$ref": "#/$defs/safeString"},
+        "result": {"enum": ["PASS", "FAIL", "INCONCLUSIVE"]}
       },
-      "allOf": [{"if": {"properties": {"type": {"const": "MANUAL_OBSERVATION"}}}, "then": {"required": ["manual_check_id"]}, "else": {"not": {"required": ["manual_check_id"]}}}]
+      "allOf": [
+        {
+          "if": {"properties": {"type": {"const": "MANUAL_OBSERVATION"}}},
+          "then": {"required": ["manual_check_id"]},
+          "else": {
+            "not": {
+              "anyOf": [
+                {"required": ["manual_check_id"]},
+                {"required": ["tester"]},
+                {"required": ["environment"]},
+                {"required": ["viewport"]},
+                {"required": ["result"]}
+              ]
+            }
+          }
+        }
+      ]
     },
     "source": {
       "type": "object",
       "additionalProperties": false,
       "required": ["title", "url"],
       "properties": {
-        "title": {"type": "string", "minLength": 1, "pattern": "^[^\\u0000-\\u001f\\u007f\\u0085\\u2028\\u2029]*[^\\s\\u0000-\\u001f\\u007f\\u0085\\u2028\\u2029][^\\u0000-\\u001f\\u007f\\u0085\\u2028\\u2029]*$"},
+        "title": {"$ref": "#/$defs/safeString"},
         "url": {"type": "string", "format": "uri", "pattern": "^https?://[A-Za-z0-9.-]+(?::[0-9]+)?(?:[/?#][^\\s]*)?$"}
       }
     }

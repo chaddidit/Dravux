@@ -1,6 +1,6 @@
 {
   "$schema": "../../schemas/dravux-report.schema.json",
-  "contract_version": "0.2.0",
+  "contract_version": "2.0.0",
   "audit_id": "DRV-AUTO-PASS-MANUAL-001",
   "target": {
     "name": "Synthetic checkout page",
@@ -11,7 +11,7 @@
   "scope": {
     "included": ["rendered DOM automated rules"],
     "excluded": ["authenticated payment provider"],
-    "required_manual_checks": ["keyboard", "screen-reader", "zoom-reflow", "error-recovery"],
+    "required_manual_checks": ["keyboard-navigation", "screen-reader-semantics", "zoom-reflow-and-text-spacing", "forms-errors-and-auth"],
     "manual_checks_completed": [],
     "applicability_reason": null
   },

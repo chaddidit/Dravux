@@ -1,6 +1,6 @@
 {
   "$schema": "../../schemas/dravux-report.schema.json",
-  "contract_version": "0.2.0",
+  "contract_version": "2.0.0",
   "audit_id": "DRV-DUPLICATE-001",
   "target": {
     "name": "Duplicate finding ID fixture",
@@ -22,7 +22,7 @@
       "finding_id": "DRV-DUPLICATE-FINDING",
       "target_and_state": "First synthetic target",
       "input_type": "SOURCE_CODE",
-      "standard": {"name": "WCAG", "version": "2.2", "success_criterion": "1.4.3 Contrast (Minimum)", "url": "https://www.w3.org/TR/WCAG22/#contrast-minimum"},
+      "standard": {"name": "Web Content Accessibility Guidelines", "version": "2.2", "success_criterion": "1.4.3 Contrast (Minimum)", "level": "AA", "url": "https://www.w3.org/TR/WCAG22/#contrast-minimum"},
       "classification": "NORMATIVE",
       "severity": "HIGH",
       "title": "First finding",
@@ -40,7 +40,7 @@
       "finding_id": "DRV-DUPLICATE-FINDING",
       "target_and_state": "Second synthetic target",
       "input_type": "SOURCE_CODE",
-      "standard": {"name": "WCAG", "version": "2.2", "success_criterion": "3.1.1 Language of Page", "url": "https://www.w3.org/TR/WCAG22/#language-of-page"},
+      "standard": {"name": "Web Content Accessibility Guidelines", "version": "2.2", "success_criterion": "3.1.1 Language of Page", "level": "A", "url": "https://www.w3.org/TR/WCAG22/#language-of-page"},
       "classification": "NORMATIVE",
       "severity": "MEDIUM",
       "title": "Second finding",
@@ -60,7 +60,7 @@
   "run": {
     "started_at": "2026-07-16T14:10:00Z",
     "completed_at": "2026-07-16T14:10:01Z",
-    "tooling": ["Dravux fixture harness 1.0.4"],
+    "tooling": ["Dravux fixture harness"],
     "environment": "Synthetic invalid fixture"
   }
 }
