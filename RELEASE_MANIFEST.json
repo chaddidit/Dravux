@@ -52,8 +52,8 @@
     {
       "mode": "0644",
       "path": ".github/workflows/ci.yml",
-      "sha256": "ee3272c0b4fd3e02e3e5cf5b2bbde2318afdd01b250d276246bd1da3b5cb37de",
-      "size": 2054
+      "sha256": "03f6c3a6da6257358705c14405316bb1d9b31645e29b84d2190d8b18bff0eae3",
+      "size": 2072
     },
     {
       "mode": "0644",
@@ -892,8 +892,8 @@
     {
       "mode": "0644",
       "path": "tests/test_release_tools.py",
-      "sha256": "0659b08f3abe737d5d73e1fca911faa02cf1c7fc7a6bc437dd962e780931bd93",
-      "size": 25536
+      "sha256": "f9eef1401760082f0f94c642003fc7b78fa2f7751ebfda8e2c09313026253a34",
+      "size": 25685
     },
     {
       "mode": "0644",

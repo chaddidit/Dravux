@@ -463,9 +463,10 @@ class PublishWorkflowTests(unittest.TestCase):
         self.assertEqual(watched, {ROOT / ".github/workflows", ROOT / "demos/github/.github/workflows"})
 
     def test_the_exported_tree_reaches_tar_through_standard_input(self):
-        # Without -f, tar may read a default device instead, which happens on Windows.
+        # Without -f -, tar may read a default device on Windows; passing a Windows drive path
+        # like D:\a\_temp to -C fails in Git Bash tar, so change directory before extracting.
         workflow = (ROOT / ".github/workflows/ci.yml").read_text(encoding="utf-8")
-        self.assertIn("git archive HEAD | tar -xf - -C ", workflow)
+        self.assertIn('git archive --format=tar HEAD | (cd "$RUNNER_TEMP/dravux-release" && tar -xf -)', workflow)
 
 
 if __name__ == "__main__":
