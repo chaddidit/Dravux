@@ -105,6 +105,8 @@ SHIPPED_FILES = (
     "demos/live-site/runbook-3-5-minutes.md",
     "demos/shared/demo-preflight.md",
     "demos/shared/evidence-card-template.md",
+    "docs/assets/dravux-banner.png",
+    "docs/assets/dravux-receipt.png",
     "docs/capabilities.md",
     "docs/cli-reference.md",
     "docs/install.md",

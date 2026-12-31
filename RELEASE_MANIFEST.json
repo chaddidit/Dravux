@@ -100,8 +100,8 @@
     {
       "mode": "0644",
       "path": "README.md",
-      "sha256": "7a69d0d5eae9d30190c5ca0f608d2b7f652efbcddde43d539255e45698d41c03",
-      "size": 5596
+      "sha256": "15ed823601e53e990bf5b8f8cb0b99d3fb4144fc33f6f6cef76351208fc84fcf",
+      "size": 6252
     },
     {
       "mode": "0644",
@@ -288,6 +288,18 @@
       "path": "demos/shared/evidence-card-template.md",
       "sha256": "84ec99075e97506d3f6908db52bba80d9cde872c27ebfa97a13606c7cf3bb0f2",
       "size": 243
+    },
+    {
+      "mode": "0644",
+      "path": "docs/assets/dravux-banner.png",
+      "sha256": "599554c41ff691ada51fa60788947ae7315fa18c041cc50512c2c573156398ea",
+      "size": 657602
+    },
+    {
+      "mode": "0644",
+      "path": "docs/assets/dravux-receipt.png",
+      "sha256": "0f091dd51b4b43695510b7f3ce87267516b6c5cef4ed7e8c59148252bd2dab72",
+      "size": 431907
     },
     {
       "mode": "0644",
@@ -778,8 +790,8 @@
     {
       "mode": "0755",
       "path": "scripts/build_release.py",
-      "sha256": "665ce16c6e37f85fbcfef682b5a9951de2ded81986f56ed9febe0d5f99762291",
-      "size": 18576
+      "sha256": "8e96ca1c75a0861c4a4bbca189bd870e3fb7f04061f18b2af537cf10e0d8aabb",
+      "size": 18651
     },
     {
       "mode": "0644",
