@@ -1,3 +1,5 @@
+![Dravux: Accessibility checks that tell you what they actually looked at. Open-source add-on for Claude Code, Codex, Antigravity, Grok Build, and GitHub Copilot.](https://raw.githubusercontent.com/chaddidit/Dravux/main/docs/assets/dravux-banner.png)
+
 # Dravux
 
 **Accessibility checks that tell you what they actually looked at.**
@@ -8,6 +10,10 @@ an automated result from human verification. It is not a scanner, a certificatio
 
 It covers all 86 WCAG 2.2 success criteria and names the checks a person still has to do. It runs on
 macOS and Linux, and Windows support is new in 2.0.
+
+## What a run looks like
+
+![Dravux 2.0.0 terminal output showing dravux_probe.py flagging 3 source leads on a broken demo page with SHA-256 hash, followed by dravux_run.py validate printing a DRAVUX RUN RECEIPT where Automated result is PASS and Final status stays INCOMPLETE with 6 named manual checks remaining.](https://raw.githubusercontent.com/chaddidit/Dravux/main/docs/assets/dravux-receipt.png)
 
 ## Downloads
 
