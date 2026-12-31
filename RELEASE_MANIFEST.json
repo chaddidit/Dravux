@@ -94,8 +94,8 @@
     {
       "mode": "0644",
       "path": "LICENSE",
-      "sha256": "0b18e70cf471990a3e63027804713d3a375f42454ddde2fccd22396c38d205ef",
-      "size": 1067
+      "sha256": "672cd6e133b138ddb287d7b849c7009c1d3468172dcb3d66edbdab89716104c6",
+      "size": 1072
     },
     {
       "mode": "0644",
@@ -574,8 +574,8 @@
     {
       "mode": "0644",
       "path": "plugins/dravux/LICENSE",
-      "sha256": "0b18e70cf471990a3e63027804713d3a375f42454ddde2fccd22396c38d205ef",
-      "size": 1067
+      "sha256": "672cd6e133b138ddb287d7b849c7009c1d3468172dcb3d66edbdab89716104c6",
+      "size": 1072
     },
     {
       "mode": "0644",
@@ -586,8 +586,8 @@
     {
       "mode": "0644",
       "path": "plugins/dravux/skills/dravux/LICENSE",
-      "sha256": "0b18e70cf471990a3e63027804713d3a375f42454ddde2fccd22396c38d205ef",
-      "size": 1067
+      "sha256": "672cd6e133b138ddb287d7b849c7009c1d3468172dcb3d66edbdab89716104c6",
+      "size": 1072
     },
     {
       "mode": "0644",
@@ -814,8 +814,8 @@
     {
       "mode": "0755",
       "path": "scripts/verify_distribution.py",
-      "sha256": "ab99178e16183ee06b6f966bc77135323ad44d163dbc4fef9c96367a04bbbae2",
-      "size": 33649
+      "sha256": "5ad9bc8989156af5aa90b7b72006498ee94bba6bb92463b5ed9c02b4e4b5451e",
+      "size": 33663
     },
     {
       "mode": "0644",

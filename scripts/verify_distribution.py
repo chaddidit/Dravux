@@ -631,7 +631,7 @@ def main():
     copyright_line = next(
         line for line in (ROOT / "LICENSE").read_text(encoding="utf-8").splitlines() if line.startswith("Copyright (c) ")
     )
-    copyright_holder = re.sub(r"^Copyright \(c\) [0-9]{4} ", "", copyright_line)
+    copyright_holder = re.sub(r"^Copyright \(c\) [0-9]{4}(?:-[0-9]{4})? ", "", copyright_line)
     require(bool(copyright_holder), "MIT license copyright holder is missing")
     allowed_name_files = {
         Path("LICENSE"), Path("plugins/dravux/LICENSE"), Path("plugins/dravux/skills/dravux/LICENSE")
