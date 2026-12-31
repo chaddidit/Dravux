@@ -46,7 +46,7 @@
         {"path": ["scope", "manual_checks_completed"], "value": []},
         {"path": ["findings", 0, "status"], "value": "VERIFIED"}
       ],
-      "expected_violation": "VERIFIED PASS cannot contain findings"
+      "expected_violation": "VERIFIED PASS cannot contain normative findings"
     },
     {
       "name": "tool-error-cannot-be-not-applicable",
@@ -170,6 +170,51 @@
         {"path": ["findings", 0, "classification"], "value": {"value": "NORMATIVE"}}
       ],
       "expected_violation": "classification is invalid"
+    },
+    {
+      "name": "obsolete-parsing-criterion-names-its-replacements",
+      "base": "failing/known-fail.json",
+      "mutations": [
+        {"path": ["findings", 0, "standard", "success_criterion"], "value": "4.1.1 Parsing"},
+        {"path": ["findings", 0, "standard", "level"], "value": "A"},
+        {"path": ["findings", 0, "standard", "url"], "value": "https://www.w3.org/TR/WCAG22/#parsing"}
+      ],
+      "expected_violation": "under 1.3.1 Info and Relationships or 4.1.2 Name, Role, Value"
+    },
+    {
+      "name": "criterion-level-must-match-the-registry",
+      "base": "failing/known-fail.json",
+      "mutations": [
+        {"path": ["findings", 0, "standard", "level"], "value": "A"}
+      ],
+      "expected_violation": "standard.level must be AA for 1.4.3 Contrast (Minimum)"
+    },
+    {
+      "name": "criterion-above-the-target-cannot-be-normative",
+      "base": "failing/known-fail.json",
+      "mutations": [
+        {"path": ["scope", "conformance_target"], "value": "WCAG22-A"}
+      ],
+      "expected_violation": "classification must be ADVISORY"
+    },
+    {
+      "name": "invented-manual-check-cannot-satisfy-the-gate",
+      "base": "passing/known-pass.json",
+      "mutations": [
+        {"path": ["scope", "required_manual_checks"], "value": ["looked-fine-to-me"]},
+        {"path": ["scope", "manual_checks_completed"], "value": ["looked-fine-to-me"]},
+        {"path": ["evidence_log", 1, "manual_check_id"], "value": "looked-fine-to-me"},
+        {"path": ["evidence_log", 2, "manual_check_id"], "value": "looked-fine-to-me"}
+      ],
+      "expected_violation": "contains unknown manual check IDs"
+    },
+    {
+      "name": "screenshot-cannot-end-verified-pass",
+      "base": "passing/known-pass.json",
+      "mutations": [
+        {"path": ["target", "input_type"], "value": "SCREENSHOT"}
+      ],
+      "expected_violation": "SCREENSHOT input cannot end VERIFIED PASS"
     }
   ]
 }

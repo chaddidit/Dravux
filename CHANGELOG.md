@@ -1,5 +1,46 @@
 # Changelog
 
+## 2.0.0 — 2026-12-29
+
+A rebuilt release. The verdict rules are the same as before: a failure needs reproducible evidence, and a pass needs a person.
+
+### Breaking changes
+
+- Report, preflight, and run contracts are all version `2.0.0`. Reports and envelopes made by 1.x are refused with both version numbers in the error. Keep the 1.x copy to re-validate them, or run the audit again.
+- Every finding that cites a WCAG criterion names its `standard.level`. The new optional `scope.conformance_target` is `WCAG22-A`, `WCAG22-AA` (the default), or `WCAG22-AAA`; a finding above it is recorded as `ADVISORY` and cannot fail the audit.
+- `scope.required_manual_checks` takes 16 fixed check IDs, or `custom:` followed by a short name, instead of free text. Most input types have a required minimum before `VERIFIED PASS` is possible, and no `SCREENSHOT` target can reach it.
+- `VERIFIED PASS` is refused while an unresolved finding cites a WCAG criterion inside the conformance target, even one filed as `ADVISORY`, and when `evidence_log` holds only screenshots and manual observations.
+- Python 3.10 and Node.js 20 are the oldest supported versions. The npx launcher checks both before it does anything.
+- `install.sh`, `verify-install.sh`, and `scripts/run_tests.py` are gone. Use `npx dravux setup`, `npx dravux verify`, and `scripts/verify_release.py`.
+
+### Accessibility coverage
+
+- The registry holds all 86 WCAG 2.2 success criteria: 31 A, 24 AA, and 31 AAA. `4.1.1 Parsing` is refused under any standard name because WCAG 2.2 removed it.
+- New `dravux_probe.py` lists places in an HTML, JSX, or CSS file that deserve a check, including `popover`, `<dialog>`, `<details name>`, `inert`, and removed focus outlines. A lead is not a finding.
+- The skill includes snippets for checks that need a rendered page: target size, focus hidden behind sticky content, reflow, and text spacing.
+- Each manual observation names the check it completes with `manual_check_id`, and can add the tester, environment, viewport, and result.
+- An optional second-reviewer record, the Roundtable, can sit in the run envelope. The reviewer needs a separate session, may cite only findings in the report, and can block a pass but never upgrade a result. Session IDs contain no space or invisible character.
+
+### Installer
+
+- One Python installer for macOS, Linux, and Windows, with `setup`, `verify`, and `doctor`. The npx launcher only finds Python and hands over.
+- New host flags `--agents`, `--antigravity`, `--grok`, and `--copilot`, all using `.agents/skills/dravux`.
+- `setup` asks which app and which folder when you do not say. `doctor` checks an existing setup without changing it.
+- Installing works under a `umask` of 002, and a root entry in a private group no longer blocks an install.
+- `setup` now refuses a setuid, setgid, or sticky bit on `.claude`, `.agents`, or `skills`, as `verify` does, and prints the `chmod` that removes it.
+- Warnings name older Dravux copies that an app could load instead.
+
+### Skill and documentation
+
+- `SKILL.md` is one ordered checklist with a clear end for each step, and reference files load only when a branch needs them. Eight reference files became seven.
+- The quickstart, tracked-work, and manual-verification pages, and the per-host adapter pages, were merged into the guides that repeated them.
+
+### Release engineering
+
+- The package version lives in one file. `scripts/sync_version.py` updates every copy and fails when one drifts.
+- CI covers Python 3.10 and 3.13 on Linux and Windows, macOS, and one run under `umask 002`. npm publication uses trusted publishing with provenance, stores no token, skips prereleases, and waits for that whole matrix to pass on the release commit.
+- `scripts/export_site_facts.py` writes the facts a website needs. `scripts/make_agent_litmus_kit.py` writes a folder for testing the skill inside another agent.
+
 ## 1.0.4 — 2026-11-04
 
 ### Packaging and documentation

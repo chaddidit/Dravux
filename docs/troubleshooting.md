@@ -5,19 +5,25 @@
 Before extracting, uploading, installing, or running a downloaded archive, keep it unopened,
 calculate `shasum -a 256 <archive-name>`, and compare its exact entry in `SHA256SUMS.txt`.
 Continue only when it matches. Same-channel checksums establish consistency, not publisher identity.
-Dravux 1.0.4 has no cryptographic publisher signature.
+This release has no cryptographic publisher signature.
 **Publisher authenticity was not independently verified.** See [SECURITY.md](../SECURITY.md).
 From an extracted engineering ZIP or source checkout, run its `sh verify-release.sh` before use;
 that file is absent from the npm launcher.
 
-Organised by what you saw, not by what the internals are called.
+**Not sure what is wrong? Start here.** This reads your setup and changes nothing:
+
+```bash
+npx --yes dravux doctor
+```
+
+The rest of this page is organised by what you saw, not by what the internals are called.
 
 ### Claude stopped before the audit and said `LIMITATION_ACK_REQUIRED`
 
 **This is Dravux working correctly.** It is not an error, and it is not a failed audit.
 
-It means Dravux asked the session for the strongest evidence it wanted — usually a fully rendered
-page — could not get it, and found a weaker option instead, such as the page's source text. Rather
+It means Dravux asked the session for the strongest evidence it wanted, usually a fully rendered
+page, could not get it, and found a weaker option instead, such as the page's source text. Rather
 than quietly downgrading and handing you a weaker result dressed up as a full one, it stopped to
 ask.
 
@@ -34,7 +40,7 @@ Dravux must not choose for you. That is deliberate.
 
 ### I only got source text, not the real page
 
-Your session could read the page's underlying markup but could not render it — no layout, no colours
+Your session could read the page's underlying markup but could not render it: no layout, no colours
 as displayed, no keyboard behaviour, no scripts. Contrast, focus order, motion, and anything that
 appears only after a script runs cannot be judged from that.
 
@@ -69,13 +75,12 @@ Only one of the archives is a Claude skill upload, and it is not the big one.
 
 - `dravux.zip` (in `INSTALLERS/Claude-Chat-Cowork/`) is the Claude upload. Unzipping it gives a
   single folder named `dravux` containing `SKILL.md`. That shape is what the upload requires.
-- `Dravux-1.0.4.zip` is the complete package for people installing from Terminal. It will be
-  rejected as a skill upload.
+- `Dravux-<version>.zip` is the complete engineering package. It will be rejected as a skill upload.
 - `Dravux-OpenAI-Plugin-Source.zip` (in `INSTALLERS/Codex-ChatGPT/`) is plugin source for
   submission or workspace sharing, not a one-click installer.
 
 Also check that code execution is on in Claude, and start a new conversation after enabling the
-skill. Do not unzip and re-zip an archive — that adds a wrapper folder and hidden operating-system
+skill. Do not unzip and re-zip an archive. That adds a wrapper folder and hidden operating-system
 files, and the upload will fail.
 
 ### I need evidence from GitHub — files, commit history, pull requests
@@ -90,21 +95,26 @@ it, or from you pasting it in.
 [docs/capabilities.md](capabilities.md) maps each evidence need to the routes that can supply
 it and to what the preflight should declare when they cannot.
 
+### An old report no longer validates
+
+Dravux 2.x refuses 1.x reports and names both contract versions in the error. The report is not
+damaged. Validate it with the 1.x release that made it, or run the audit again.
+
 ### Other symptoms
 
 - **`verify-release.sh` or a checksum fails.** Stop. Do not install. Get a fresh copy and retry.
-- **A Python error appears.** Run `python3 --version`. Dravux needs 3.8 or newer. No Python packages
-  are required.
-- **"Destination already exists".** The installer refuses to overwrite. Use a new folder, or move the
-  existing one aside — see [Update or remove](install.md#update-or-remove).
-- **Dravux does not appear in the app.** Confirm the right project is open, run `verify-install.sh`
-  (plain install) or the app's plugin list (plugin install), then start a new session.
+- **"Dravux requires Python 3.10 or newer".** Install a newer Python, then retry. On macOS the
+  built-in `python3` can be older. No Python packages are required.
+- **"Destination already exists".** The installer refuses to overwrite. Move the existing copy
+  aside, then run setup again. See [Update or remove](install.md#update-or-remove).
+- **"another Dravux copy can shadow or duplicate this one".** An older install sits in a folder that
+  your app may load first. Dravux never removes it. Move the folder named in the warning aside, then
+  start a new session.
+- **Dravux does not appear in the app.** Confirm the right project is open, run
+  `npx --yes dravux doctor --project-dir <project>` (plain install) or check the app's plugin list
+  (plugin install), then start a new session.
 - **The command name is unknown.** Plain installs answer to `/dravux` or `$dravux`. Plugin installs
-  answer to `/dravux:dravux` or `$dravux:dravux`.
-- **Two copies, or a shadowed skill.** Do not keep a plain install and a plugin install active in the
-  same app. Remove one and start a new session.
-- **A local plugin source points at an older extracted folder.** Remove that entry, change into the
-  current verified folder, add it again, reinstall.
+  answer to `/dravux:dravux` or `$dravux:dravux`. Keep only one of the two in the same app.
 - **`UNSUPPORTED` in preflight.** The current surface cannot run the bundled validators. Move to one
   that can. An attachment-only answer is not a Dravux result.
 - **A live URL ends `INCOMPLETE`, or reports a tooling `ERROR`.** That can be the correct bounded
@@ -113,21 +123,34 @@ it and to what the preflight should declare when they cannot.
 - **Loose `.DS_Store` files appear after extracting.** Harmless. macOS creates them. They are
   excluded from every Dravux archive, and the verifier warns about them rather than failing.
 
-
 ## Installer refused an owner or writable parent
 
-The installer checks ownership of `.claude`/`.agents`, `skills`, and the destination parent:
-each must belong to your current user or root. It refuses unsafe paths with exit `4` and installs
-nothing. Do not use `sudo` to bypass a refusal.
+Someone who can write to a folder above the skill could swap the skill for something else. So on macOS
+and Linux the installer checks `.claude`/`.agents`, `skills`, and the folder that holds them. Each must
+belong to you or root. It refuses unsafe paths with exit `4` and installs nothing. Do not use `sudo`
+to get past a refusal.
 
-A group-writable directory (such as mode `0775`) is accepted only if you own it, its group is your
-primary group, `getgrgid().gr_mem` lists no other account, and no other account uses that group as
-its primary group. World-writable directories and all
-other group-writable directories are refused. On macOS, `staff` normally fails the membership
-condition, so a `0775` folder in `staff` is still refused. Remove group write permission with
-`chmod g-w <path>` on the exact folder named by the error, then retry; do not change a folder
-you do not own. The installed-copy verifier also refuses any file or folder not owned by you,
-or carrying setuid, setgid, or sticky bits.
+A folder other accounts can write to is refused. The one exception is a folder you own whose group is
+your own private group: `getgrgid().gr_mem` lists nobody except you and root, and no other account uses
+that group as its primary group. On macOS, a group-writable folder in the shared `staff` group is
+accepted only while no other non-root account on the Mac has `staff` as its primary group. Adding a
+second account normally ends that, and `verify` then refuses the folder too.
+
+A setuid, setgid, or sticky bit on `.claude`/`.agents` or `skills` is also refused. Folders the installer
+creates never carry one, even inside a setgid project.
+
+**Fix:** run the `chmod` command the error prints, such as `chmod g-w <path>` or `chmod g-s <path>`, on
+the exact folder it names, then retry. Do not change a folder you do not own.
+
+`verify` and `doctor` apply the same rules to the installed copy, and also refuse files you do not own.
+If an installed file cannot be read, both name it and exit `5`.
+
+## Installer refused a Windows folder
+
+The installer refuses a path that goes through a junction, symbolic link, or other reparse point, and
+names that end in a dot or space, contain a colon, or match a reserved device name such as `NUL`.
+Choose a normal local folder and retry. If a folder is reported as in use, close the app that has it
+open; the installer holds folders open so that nothing can swap them during the install.
 
 ## Linux cannot finalize the install safely
 

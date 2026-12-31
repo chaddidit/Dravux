@@ -1,6 +1,6 @@
 {
   "$schema": "../../schemas/dravux-report.schema.json",
-  "contract_version": "0.2.0",
+  "contract_version": "2.0.0",
   "audit_id": "DRV-ADVISORY-ONLY-001",
   "target": {
     "name": "Dense settings panel",
@@ -11,7 +11,7 @@
   "scope": {
     "included": ["documented layout and content density"],
     "excluded": ["implemented code", "user research"],
-    "required_manual_checks": ["cognitive-review", "user-research"],
+    "required_manual_checks": ["cognitive-clarity-and-i18n", "disabled-user-testing"],
     "manual_checks_completed": [],
     "applicability_reason": null
   },
@@ -57,7 +57,7 @@
   "run": {
     "started_at": "2026-07-16T14:07:00Z",
     "completed_at": "2026-07-16T14:07:01Z",
-    "tooling": ["Dravux static evidence review 1.0.4"],
+    "tooling": ["Dravux static evidence review"],
     "environment": "Synthetic static-screenshot fixture"
   }
 }

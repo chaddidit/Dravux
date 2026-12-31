@@ -1,5 +1,5 @@
 {
-  "contract_version": "0.2.0",
+  "contract_version": "2.0.0",
   "audit_id": "DRV-HOSTILE-STRUCT-001",
   "target": {
     "name": "Structural hostile fixture",
@@ -14,7 +14,7 @@
     ],
     "excluded": [],
     "required_manual_checks": [
-      "keyboard"
+      "keyboard-navigation"
     ],
     "manual_checks_completed": [],
     "applicability_reason": null

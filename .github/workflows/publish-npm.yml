@@ -1,0 +1,55 @@
+name: Publish to npm
+
+# Trusted Publishing: npm accepts this workflow's short-lived identity, so no npm token is stored.
+# npmjs.com must list this repository and this file name as the trusted publisher for dravux.
+on:
+  release:
+    types: [published]
+
+permissions:
+  contents: read
+
+jobs:
+  # The whole CI matrix runs again on the commit being released, so a pass on another commit never counts.
+  ci:
+    if: ${{ !github.event.release.prerelease }}
+    uses: ./.github/workflows/ci.yml
+
+  publish:
+    needs: ci
+    if: ${{ !github.event.release.prerelease }}
+    permissions:
+      contents: read
+      id-token: write
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      PYTHONDONTWRITEBYTECODE: "1"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0
+        with:
+          python-version: "3.13"
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: "20"
+          registry-url: https://registry.npmjs.org
+          package-manager-cache: false
+
+      - name: Confirm the release tag matches VERSION
+        env:
+          TAG: ${{ github.event.release.tag_name }}
+        run: test "$TAG" = "v$(cat VERSION)"
+
+      - name: Verify the release tree
+        run: python3 -B scripts/verify_release.py
+
+      - name: Install an npm that supports Trusted Publishing
+        run: npm install --global npm@11.5.1
+
+      - name: Publish with provenance
+        run: npm publish --provenance --access public

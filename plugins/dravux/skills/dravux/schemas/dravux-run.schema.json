@@ -1,14 +1,14 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "Dravux operational run envelope",
-  "$comment": "Cross-document evidence-mode, execution, and verdict invariants are enforced by scripts/dravux_run.py.",
+  "$comment": "Cross-document evidence-mode, execution, verdict, and Roundtable invariants are enforced by scripts/dravux_run.py.",
   "type": "object",
   "additionalProperties": false,
   "required": ["run_contract_version", "package_version", "preflight", "acquisition", "execution", "report"],
   "properties": {
-    "$schema": {"type": "string", "minLength": 1, "pattern": "^[^\\u0000-\\u001f\\u007f\\u0085\\u2028\\u2029]*[^\\s\\u0000-\\u001f\\u007f\\u0085\\u2028\\u2029][^\\u0000-\\u001f\\u007f\\u0085\\u2028\\u2029]*$"},
-    "run_contract_version": {"const": "1.2.0"},
-    "package_version": {"const": "1.0.4"},
+    "$schema": {"$ref": "#/$defs/safeString"},
+    "run_contract_version": {"const": "2.0.0"},
+    "package_version": {"type": "string", "pattern": "^2\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)$"},
     "preflight": {"$ref": "dravux-preflight.schema.json"},
     "acquisition": {
       "type": "object",
@@ -18,14 +18,14 @@
         "attempted": {"type": "boolean"},
         "succeeded": {"type": "boolean"},
         "method": {"enum": ["NONE", "FILES_ONLY", "CONVERTED_TEXT", "RAW_SOURCE", "RENDERED_BROWSER", "RENDERED_DOM", "INTERACTIVE_BROWSER"]},
-        "requested_location": {"type": "string", "minLength": 1, "pattern": "^[^\\u0000-\\u001f\\u007f\\u0085\\u2028\\u2029]*[^\\s\\u0000-\\u001f\\u007f\\u0085\\u2028\\u2029][^\\u0000-\\u001f\\u007f\\u0085\\u2028\\u2029]*$"},
-        "final_location": {"type": ["string", "null"], "minLength": 1, "pattern": "^[^\\u0000-\\u001f\\u007f\\u0085\\u2028\\u2029]*[^\\s\\u0000-\\u001f\\u007f\\u0085\\u2028\\u2029][^\\u0000-\\u001f\\u007f\\u0085\\u2028\\u2029]*$"},
-        "redirect_chain": {"type": "array", "uniqueItems": true, "items": {"type": "string", "minLength": 1, "pattern": "^[^\\u0000-\\u001f\\u007f\\u0085\\u2028\\u2029]*[^\\s\\u0000-\\u001f\\u007f\\u0085\\u2028\\u2029][^\\u0000-\\u001f\\u007f\\u0085\\u2028\\u2029]*$"}},
+        "requested_location": {"$ref": "#/$defs/safeString"},
+        "final_location": {"$ref": "#/$defs/nullableSafeString"},
+        "redirect_chain": {"type": "array", "uniqueItems": true, "items": {"$ref": "#/$defs/safeString"}},
         "response_status": {"type": ["integer", "null"], "minimum": 100, "maximum": 599},
         "acquired_at": {"type": ["string", "null"], "format": "date-time"},
-        "tool": {"type": ["string", "null"], "minLength": 1, "pattern": "^[^\\u0000-\\u001f\\u007f\\u0085\\u2028\\u2029]*[^\\s\\u0000-\\u001f\\u007f\\u0085\\u2028\\u2029][^\\u0000-\\u001f\\u007f\\u0085\\u2028\\u2029]*$"},
+        "tool": {"$ref": "#/$defs/nullableSafeString"},
         "content_sha256": {"type": ["string", "null"], "pattern": "^[0-9a-f]{64}$"},
-        "error": {"type": ["string", "null"], "minLength": 1, "pattern": "^[^\\u0000-\\u001f\\u007f\\u0085\\u2028\\u2029]*[^\\s\\u0000-\\u001f\\u007f\\u0085\\u2028\\u2029][^\\u0000-\\u001f\\u007f\\u0085\\u2028\\u2029]*$"}
+        "error": {"$ref": "#/$defs/nullableSafeString"}
       }
     },
     "execution": {
@@ -36,10 +36,11 @@
       "properties": {
         "completed": {"type": "boolean"},
         "failure_stage": {"enum": ["ACQUISITION", "INTERACTION", "AUDIT_EXECUTION", "EVIDENCE_CAPTURE", "REPORT_ASSEMBLY", "TOOLING", null]},
-        "error": {"type": ["string", "null"], "minLength": 1, "pattern": "^[^\\u0000-\\u001f\\u007f\\u0085\\u2028\\u2029]*[^\\s\\u0000-\\u001f\\u007f\\u0085\\u2028\\u2029][^\\u0000-\\u001f\\u007f\\u0085\\u2028\\u2029]*$"}
+        "error": {"$ref": "#/$defs/nullableSafeString"}
       }
     },
-    "report": {"$ref": "dravux-report.schema.json"}
+    "report": {"$ref": "dravux-report.schema.json"},
+    "roundtable": {"anyOf": [{"type": "null"}, {"$ref": "#/$defs/roundtable"}]}
   },
   "allOf": [
     {
@@ -58,12 +59,13 @@
       }
     },
     {
-      "$comment": "CONTRACT_ONLY validates report structure only: no acquisition, no findings, no errors, no target verdict, and only TOOL_OUTPUT or COMMAND_OUTPUT diagnostic evidence.",
+      "$comment": "CONTRACT_ONLY validates report structure only: no acquisition, no findings, no errors, no target verdict, no peer review, and only TOOL_OUTPUT or COMMAND_OUTPUT diagnostic evidence.",
       "if": {"properties": {"preflight": {"properties": {"selected_mode": {"const": "CONTRACT_ONLY"}}}}},
       "then": {
         "properties": {
           "acquisition": {"properties": {"attempted": {"const": false}, "succeeded": {"const": false}, "method": {"const": "NONE"}}},
           "execution": {"properties": {"completed": {"const": true}}},
+          "roundtable": {"type": "null"},
           "report": {
             "properties": {
               "automated_result": {"const": "PASS"},
@@ -93,24 +95,12 @@
     {
       "if": {
         "properties": {
-          "preflight": {
-            "properties": {
-              "capabilities": {
-                "properties": {"manual_evidence": {"const": false}}
-              }
-            }
-          }
+          "preflight": {"properties": {"capabilities": {"properties": {"manual_evidence": {"const": false}}}}}
         }
       },
       "then": {
         "properties": {
-          "report": {
-            "properties": {
-              "scope": {
-                "properties": {"manual_checks_completed": {"maxItems": 0}}
-              }
-            }
-          }
+          "report": {"properties": {"scope": {"properties": {"manual_checks_completed": {"maxItems": 0}}}}}
         }
       }
     },
@@ -119,20 +109,12 @@
       "if": {
         "required": ["execution"],
         "properties": {
-          "execution": {
-            "required": ["completed"],
-            "properties": {"completed": {"const": true}}
-          }
+          "execution": {"required": ["completed"], "properties": {"completed": {"const": true}}}
         }
       },
       "then": {
         "properties": {
-          "execution": {
-            "properties": {
-              "failure_stage": {"const": null},
-              "error": {"const": null}
-            }
-          }
+          "execution": {"properties": {"failure_stage": {"const": null}, "error": {"const": null}}}
         }
       }
     },
@@ -141,10 +123,7 @@
       "if": {
         "required": ["execution"],
         "properties": {
-          "execution": {
-            "required": ["completed"],
-            "properties": {"completed": {"const": false}}
-          }
+          "execution": {"required": ["completed"], "properties": {"completed": {"const": false}}}
         }
       },
       "then": {
@@ -163,6 +142,122 @@
           }
         }
       }
+    },
+    {
+      "$comment": "A disagreeing reviewer, a recorded disagreement, or a disputed finding blocks VERIFIED PASS. Agreement never upgrades a verdict.",
+      "if": {
+        "required": ["roundtable"],
+        "properties": {
+          "roundtable": {
+            "type": "object",
+            "anyOf": [
+              {"required": ["outcome"], "properties": {"outcome": {"enum": ["DISAGREE", "PARTIAL_DISAGREE"]}}},
+              {"required": ["disagreements"], "properties": {"disagreements": {"type": "array", "minItems": 1}}},
+              {
+                "required": ["finding_reviews"],
+                "properties": {
+                  "finding_reviews": {
+                    "type": "array",
+                    "contains": {
+                      "required": ["disposition"],
+                      "properties": {"disposition": {"enum": ["DISPUTE_EVIDENCE", "DISPUTE_CRITERION", "DISPUTE_SEVERITY"]}}
+                    }
+                  }
+                }
+              }
+            ]
+          }
+        }
+      },
+      "then": {
+        "properties": {"report": {"properties": {"final_status": {"not": {"const": "VERIFIED PASS"}}}}}
+      }
     }
-  ]
+  ],
+  "$defs": {
+    "safeString": {
+      "$comment": "Visible single-line text: no control, line-break, or bidirectional characters.",
+      "type": "string",
+      "minLength": 1,
+      "pattern": "^[^\\u0000-\\u001f\\u007f-\\u009f\\u061c\\u200e\\u200f\\u2028-\\u202e\\u2066-\\u2069]*[^\\s\\u0000-\\u001f\\u007f-\\u009f\\u061c\\u200e\\u200f\\u2028-\\u202e\\u2066-\\u2069][^\\u0000-\\u001f\\u007f-\\u009f\\u061c\\u200e\\u200f\\u2028-\\u202e\\u2066-\\u2069]*$"
+    },
+    "nullableSafeString": {"anyOf": [{"type": "null"}, {"$ref": "#/$defs/safeString"}]},
+    "findingId": {"type": "string", "minLength": 1, "pattern": "^DRV-[A-Z0-9][A-Z0-9._-]*$"},
+    "roundtable": {
+      "$comment": "Optional independent peer review. It is never human MANUAL_OBSERVATION evidence and never completes a manual check.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["review_version", "reviewer", "reviewed_at", "independence", "outcome", "finding_reviews", "disagreements", "summary"],
+      "properties": {
+        "review_version": {"const": "2.0.0"},
+        "reviewer": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["provider", "model", "surface", "session_id"],
+          "properties": {
+            "provider": {"$ref": "#/$defs/safeString"},
+            "model": {"$ref": "#/$defs/safeString"},
+            "surface": {"$ref": "#/$defs/safeString"},
+            "session_id": {"allOf": [{"$ref": "#/$defs/safeString"}, {"pattern": "^[^\\s\\u0000-\\u0020\\u007f-\\u00a0\\u00ad\\u0600-\\u0605\\u061c\\u06dd\\u070f\\u115f\\u1160\\u1680\\u180e\\u2000-\\u200f\\u2028-\\u202f\\u205f-\\u206f\\u2800\\u3000\\u3164\\ue000-\\uf8ff\\ufeff\\uffa0\\ufff0-\\ufffb]+$"}]}
+          }
+        },
+        "reviewed_at": {"type": "string", "format": "date-time"},
+        "independence": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["separate_session", "same_model_family", "evidence_access"],
+          "properties": {
+            "separate_session": {"const": true},
+            "same_model_family": {"type": "boolean"},
+            "evidence_access": {"enum": ["SAME_ARTIFACTS", "INDEPENDENT_RECAPTURE"]}
+          }
+        },
+        "outcome": {"enum": ["AGREE", "DISAGREE", "PARTIAL_DISAGREE", "UNABLE_TO_VERIFY"]},
+        "finding_reviews": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["finding_id", "disposition", "note"],
+            "properties": {
+              "finding_id": {"$ref": "#/$defs/findingId"},
+              "disposition": {"enum": ["CONCUR", "DISPUTE_EVIDENCE", "DISPUTE_CRITERION", "DISPUTE_SEVERITY", "NEEDS_MANUAL"]},
+              "note": {"$ref": "#/$defs/safeString"}
+            }
+          }
+        },
+        "disagreements": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["finding_id", "topic", "primary_claim", "reviewer_claim", "resolution_needed"],
+            "properties": {
+              "finding_id": {"anyOf": [{"type": "null"}, {"$ref": "#/$defs/findingId"}]},
+              "topic": {"enum": ["VERDICT", "FINDING_VALIDITY", "CLASSIFICATION", "WCAG_MAPPING", "SCOPE_COMPLETENESS", "EVIDENCE_SUFFICIENCY", "MISSING_FINDING"]},
+              "primary_claim": {"$ref": "#/$defs/safeString"},
+              "reviewer_claim": {"$ref": "#/$defs/safeString"},
+              "resolution_needed": {"$ref": "#/$defs/safeString"}
+            }
+          }
+        },
+        "summary": {"$ref": "#/$defs/safeString"}
+      },
+      "allOf": [
+        {
+          "if": {"properties": {"outcome": {"enum": ["DISAGREE", "PARTIAL_DISAGREE"]}}},
+          "then": {"properties": {"disagreements": {"minItems": 1}}}
+        },
+        {
+          "if": {"properties": {"outcome": {"const": "AGREE"}}},
+          "then": {
+            "properties": {
+              "disagreements": {"maxItems": 0},
+              "finding_reviews": {"items": {"properties": {"disposition": {"enum": ["CONCUR", "NEEDS_MANUAL"]}}}}
+            }
+          }
+        }
+      ]
+    }
+  }
 }

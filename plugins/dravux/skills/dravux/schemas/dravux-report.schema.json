@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "Dravux accessibility audit report",
-  "$comment": "Cross-item uniqueness and subset invariants are enforced by scripts/dravux_contract.py; all representable structural and verdict invariants are also published here.",
+  "$comment": "Cross-item uniqueness, subset, waiver, and per-input-type manual-check invariants are enforced by scripts/dravux_contract.py; all representable structural and verdict invariants are also published here.",
   "type": "object",
   "additionalProperties": false,
   "required": [
@@ -17,26 +17,16 @@
     "run"
   ],
   "properties": {
-    "$schema": {"type": "string", "minLength": 1, "pattern": "^[^\\u0000-\\u001f\\u007f\\u0085\\u2028\\u2029]*[^\\s\\u0000-\\u001f\\u007f\\u0085\\u2028\\u2029][^\\u0000-\\u001f\\u007f\\u0085\\u2028\\u2029]*$"},
-    "contract_version": {"type": "string", "const": "0.2.0"},
+    "$schema": {"$ref": "#/$defs/safeString"},
+    "contract_version": {"type": "string", "const": "2.0.0"},
     "audit_id": {"type": "string", "minLength": 1, "pattern": "^DRV-[A-Z0-9][A-Z0-9._-]*$"},
     "target": {"$ref": "#/$defs/target"},
     "scope": {"$ref": "#/$defs/scope"},
     "automated_result": {"enum": ["PASS", "FAIL", "ERROR"]},
     "final_status": {"enum": ["VERIFIED PASS", "VERIFIED FAIL", "INCOMPLETE", "NOT APPLICABLE"]},
-    "findings": {
-      "type": "array",
-      "items": {"$ref": "finding.schema.json"}
-    },
-    "errors": {
-      "type": "array",
-      "items": {"$ref": "#/$defs/error"}
-    },
-    "evidence_log": {
-      "type": "array",
-      "minItems": 1,
-      "items": {"$ref": "#/$defs/evidence"}
-    },
+    "findings": {"type": "array", "items": {"$ref": "finding.schema.json"}},
+    "errors": {"type": "array", "items": {"$ref": "#/$defs/error"}},
+    "evidence_log": {"type": "array", "minItems": 1, "items": {"$ref": "#/$defs/evidence"}},
     "run": {"$ref": "#/$defs/run"}
   },
   "allOf": [
@@ -63,6 +53,7 @@
       }
     },
     {
+      "$comment": "This also keeps normative findings out of VERIFIED PASS; advice above the conformance target may stay. scripts/dravux_contract.py also refuses an unresolved advisory finding that cites a criterion inside the target.",
       "if": {
         "required": ["automated_result", "final_status"],
         "properties": {
@@ -92,8 +83,17 @@
       }
     },
     {
+      "$comment": "A screenshot carries no DOM, assistive-technology, or keyboard evidence, so it can never end VERIFIED PASS, and no target can pass on screenshots and observations alone.",
       "if": {"properties": {"final_status": {"const": "VERIFIED PASS"}}},
-      "then": {"properties": {"automated_result": {"const": "PASS"}, "errors": {"maxItems": 0}, "findings": {"maxItems": 0}, "scope": {"properties": {"required_manual_checks": {"minItems": 1}, "manual_checks_completed": {"minItems": 1}}}}}
+      "then": {
+        "properties": {
+          "automated_result": {"const": "PASS"},
+          "errors": {"maxItems": 0},
+          "evidence_log": {"contains": {"properties": {"type": {"not": {"enum": ["SCREENSHOT", "MANUAL_OBSERVATION"]}}}}},
+          "target": {"properties": {"input_type": {"not": {"const": "SCREENSHOT"}}}},
+          "scope": {"properties": {"required_manual_checks": {"minItems": 1}, "manual_checks_completed": {"minItems": 1}}}
+        }
+      }
     },
     {
       "if": {"properties": {"final_status": {"const": "NOT APPLICABLE"}}},
@@ -101,7 +101,7 @@
         "properties": {
           "automated_result": {"const": "ERROR"},
           "findings": {"maxItems": 0},
-          "scope": {"properties": {"applicability_reason": {"type": "string", "minLength": 1, "pattern": "^[^\\u0000-\\u001f\\u007f\\u0085\\u2028\\u2029]*[^\\s\\u0000-\\u001f\\u007f\\u0085\\u2028\\u2029][^\\u0000-\\u001f\\u007f\\u0085\\u2028\\u2029]*$"}}},
+          "scope": {"properties": {"applicability_reason": {"$ref": "#/$defs/safeString"}}},
           "errors": {
             "minItems": 1,
             "items": {"allOf": [{"$ref": "#/$defs/error"}, {"properties": {"code": {"const": "NOT_APPLICABLE"}}}]}
@@ -139,20 +139,75 @@
           "final_status": {"const": "INCOMPLETE"}
         }
       }
+    },
+    {
+      "$comment": "Below a WCAG22-AAA target (WCAG22-AA is the default), every AAA criterion is advisory.",
+      "if": {
+        "not": {
+          "properties": {
+            "scope": {"required": ["conformance_target"], "properties": {"conformance_target": {"const": "WCAG22-AAA"}}}
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "findings": {
+            "not": {
+              "contains": {
+                "required": ["classification", "standard"],
+                "properties": {
+                  "classification": {"const": "NORMATIVE"},
+                  "standard": {"type": "object", "required": ["level"], "properties": {"level": {"const": "AAA"}}}
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "$comment": "Under a WCAG22-A target, AA criteria are advisory as well.",
+      "if": {
+        "properties": {
+          "scope": {"required": ["conformance_target"], "properties": {"conformance_target": {"const": "WCAG22-A"}}}
+        }
+      },
+      "then": {
+        "properties": {
+          "findings": {
+            "not": {
+              "contains": {
+                "required": ["classification", "standard"],
+                "properties": {
+                  "classification": {"const": "NORMATIVE"},
+                  "standard": {"type": "object", "required": ["level"], "properties": {"level": {"const": "AA"}}}
+                }
+              }
+            }
+          }
+        }
+      }
     }
   ],
   "$defs": {
+    "safeString": {
+      "$comment": "Visible single-line text: no control, line-break, or bidirectional characters.",
+      "type": "string",
+      "minLength": 1,
+      "pattern": "^[^\\u0000-\\u001f\\u007f-\\u009f\\u061c\\u200e\\u200f\\u2028-\\u202e\\u2066-\\u2069]*[^\\s\\u0000-\\u001f\\u007f-\\u009f\\u061c\\u200e\\u200f\\u2028-\\u202e\\u2066-\\u2069][^\\u0000-\\u001f\\u007f-\\u009f\\u061c\\u200e\\u200f\\u2028-\\u202e\\u2066-\\u2069]*$"
+    },
     "inputType": {
       "enum": ["WEBSITE", "SOURCE_CODE", "MARKDOWN", "STRUCTURED_CONTENT", "SVG", "IMAGE_METADATA", "PDF", "SCREENSHOT", "GITHUB_ARTIFACT", "UNSUPPORTED"]
     },
+    "manualCheckId": {"anyOf": [{"enum": ["keyboard-navigation", "focus-order-and-visibility", "pointer-and-touch-inputs", "forms-errors-and-auth", "screen-reader-semantics", "bypass-and-navigation-consistency", "contrast-and-color-use", "zoom-reflow-and-text-spacing", "motion-timing-and-flashing", "time-based-media", "content-purpose-and-alternatives", "cognitive-clarity-and-i18n", "pdf-structure-and-at", "svg-and-visual-equivalence", "design-intent-vs-production", "disabled-user-testing"]}, {"type": "string", "pattern": "^custom:[a-z0-9]+(?:-[a-z0-9]+)*$"}]},
     "target": {
       "type": "object",
       "additionalProperties": false,
       "required": ["name", "state", "location", "input_type"],
       "properties": {
-        "name": {"type": "string", "minLength": 1, "pattern": "^[^\\u0000-\\u001f\\u007f\\u0085\\u2028\\u2029]*[^\\s\\u0000-\\u001f\\u007f\\u0085\\u2028\\u2029][^\\u0000-\\u001f\\u007f\\u0085\\u2028\\u2029]*$"},
-        "state": {"type": "string", "minLength": 1, "pattern": "^[^\\u0000-\\u001f\\u007f\\u0085\\u2028\\u2029]*[^\\s\\u0000-\\u001f\\u007f\\u0085\\u2028\\u2029][^\\u0000-\\u001f\\u007f\\u0085\\u2028\\u2029]*$"},
-        "location": {"type": "string", "minLength": 1, "pattern": "^[^\\u0000-\\u001f\\u007f\\u0085\\u2028\\u2029]*[^\\s\\u0000-\\u001f\\u007f\\u0085\\u2028\\u2029][^\\u0000-\\u001f\\u007f\\u0085\\u2028\\u2029]*$"},
+        "name": {"$ref": "#/$defs/safeString"},
+        "state": {"$ref": "#/$defs/safeString"},
+        "location": {"$ref": "#/$defs/safeString"},
         "input_type": {"$ref": "#/$defs/inputType"}
       }
     },
@@ -161,11 +216,12 @@
       "additionalProperties": false,
       "required": ["included", "excluded", "required_manual_checks", "manual_checks_completed", "applicability_reason"],
       "properties": {
-        "included": {"type": "array", "minItems": 1, "items": {"type": "string", "minLength": 1, "pattern": "^[^\\u0000-\\u001f\\u007f\\u0085\\u2028\\u2029]*[^\\s\\u0000-\\u001f\\u007f\\u0085\\u2028\\u2029][^\\u0000-\\u001f\\u007f\\u0085\\u2028\\u2029]*$"}},
-        "excluded": {"type": "array", "items": {"type": "string", "minLength": 1, "pattern": "^[^\\u0000-\\u001f\\u007f\\u0085\\u2028\\u2029]*[^\\s\\u0000-\\u001f\\u007f\\u0085\\u2028\\u2029][^\\u0000-\\u001f\\u007f\\u0085\\u2028\\u2029]*$"}},
-        "required_manual_checks": {"type": "array", "uniqueItems": true, "items": {"type": "string", "minLength": 1, "pattern": "^[^\\u0000-\\u001f\\u007f\\u0085\\u2028\\u2029]*[^\\s\\u0000-\\u001f\\u007f\\u0085\\u2028\\u2029][^\\u0000-\\u001f\\u007f\\u0085\\u2028\\u2029]*$"}},
-        "manual_checks_completed": {"type": "array", "uniqueItems": true, "items": {"type": "string", "minLength": 1, "pattern": "^[^\\u0000-\\u001f\\u007f\\u0085\\u2028\\u2029]*[^\\s\\u0000-\\u001f\\u007f\\u0085\\u2028\\u2029][^\\u0000-\\u001f\\u007f\\u0085\\u2028\\u2029]*$"}},
-        "applicability_reason": {"type": ["string", "null"], "minLength": 1, "pattern": "^[^\\u0000-\\u001f\\u007f\\u0085\\u2028\\u2029]*[^\\s\\u0000-\\u001f\\u007f\\u0085\\u2028\\u2029][^\\u0000-\\u001f\\u007f\\u0085\\u2028\\u2029]*$"}
+        "conformance_target": {"enum": ["WCAG22-A", "WCAG22-AA", "WCAG22-AAA"], "default": "WCAG22-AA"},
+        "included": {"type": "array", "minItems": 1, "items": {"$ref": "#/$defs/safeString"}},
+        "excluded": {"type": "array", "items": {"$ref": "#/$defs/safeString"}},
+        "required_manual_checks": {"type": "array", "uniqueItems": true, "items": {"$ref": "#/$defs/manualCheckId"}},
+        "manual_checks_completed": {"type": "array", "uniqueItems": true, "items": {"$ref": "#/$defs/manualCheckId"}},
+        "applicability_reason": {"anyOf": [{"type": "null"}, {"$ref": "#/$defs/safeString"}]}
       }
     },
     "error": {
@@ -173,9 +229,9 @@
       "additionalProperties": false,
       "required": ["code", "message", "stage"],
       "properties": {
-        "code": {"type": "string", "minLength": 1, "pattern": "^[^\\u0000-\\u001f\\u007f\\u0085\\u2028\\u2029]*[^\\s\\u0000-\\u001f\\u007f\\u0085\\u2028\\u2029][^\\u0000-\\u001f\\u007f\\u0085\\u2028\\u2029]*$"},
-        "message": {"type": "string", "minLength": 1, "pattern": "^[^\\u0000-\\u001f\\u007f\\u0085\\u2028\\u2029]*[^\\s\\u0000-\\u001f\\u007f\\u0085\\u2028\\u2029][^\\u0000-\\u001f\\u007f\\u0085\\u2028\\u2029]*$"},
-        "stage": {"type": "string", "minLength": 1, "pattern": "^[^\\u0000-\\u001f\\u007f\\u0085\\u2028\\u2029]*[^\\s\\u0000-\\u001f\\u007f\\u0085\\u2028\\u2029][^\\u0000-\\u001f\\u007f\\u0085\\u2028\\u2029]*$"}
+        "code": {"$ref": "#/$defs/safeString"},
+        "message": {"$ref": "#/$defs/safeString"},
+        "stage": {"$ref": "#/$defs/safeString"}
       }
     },
     "evidence": {
@@ -184,11 +240,31 @@
       "required": ["type", "description", "locator"],
       "properties": {
         "type": {"enum": ["DOM", "SOURCE", "SCREENSHOT", "TOOL_OUTPUT", "COMMAND_OUTPUT", "MANUAL_OBSERVATION", "DOCUMENT_STRUCTURE"]},
-        "description": {"type": "string", "minLength": 1, "pattern": "^[^\\u0000-\\u001f\\u007f\\u0085\\u2028\\u2029]*[^\\s\\u0000-\\u001f\\u007f\\u0085\\u2028\\u2029][^\\u0000-\\u001f\\u007f\\u0085\\u2028\\u2029]*$"},
-        "locator": {"type": "string", "minLength": 1, "pattern": "^[^\\u0000-\\u001f\\u007f\\u0085\\u2028\\u2029]*[^\\s\\u0000-\\u001f\\u007f\\u0085\\u2028\\u2029][^\\u0000-\\u001f\\u007f\\u0085\\u2028\\u2029]*$"},
-        "manual_check_id": {"type": "string", "minLength": 1, "pattern": "^[^\\u0000-\\u001f\\u007f\\u0085\\u2028\\u2029]*[^\\s\\u0000-\\u001f\\u007f\\u0085\\u2028\\u2029][^\\u0000-\\u001f\\u007f\\u0085\\u2028\\u2029]*$"}
+        "description": {"$ref": "#/$defs/safeString"},
+        "locator": {"$ref": "#/$defs/safeString"},
+        "manual_check_id": {"$ref": "#/$defs/manualCheckId"},
+        "tester": {"$ref": "#/$defs/safeString"},
+        "environment": {"$ref": "#/$defs/safeString"},
+        "viewport": {"$ref": "#/$defs/safeString"},
+        "result": {"enum": ["PASS", "FAIL", "INCONCLUSIVE"]}
       },
-      "allOf": [{"if": {"properties": {"type": {"const": "MANUAL_OBSERVATION"}}}, "then": {"required": ["manual_check_id"]}, "else": {"not": {"required": ["manual_check_id"]}}}]
+      "allOf": [
+        {
+          "if": {"properties": {"type": {"const": "MANUAL_OBSERVATION"}}},
+          "then": {"required": ["manual_check_id"]},
+          "else": {
+            "not": {
+              "anyOf": [
+                {"required": ["manual_check_id"]},
+                {"required": ["tester"]},
+                {"required": ["environment"]},
+                {"required": ["viewport"]},
+                {"required": ["result"]}
+              ]
+            }
+          }
+        }
+      ]
     },
     "run": {
       "type": "object",
@@ -197,8 +273,8 @@
       "properties": {
         "started_at": {"type": "string", "format": "date-time"},
         "completed_at": {"type": "string", "format": "date-time"},
-        "tooling": {"type": "array", "minItems": 1, "items": {"type": "string", "minLength": 1, "pattern": "^[^\\u0000-\\u001f\\u007f\\u0085\\u2028\\u2029]*[^\\s\\u0000-\\u001f\\u007f\\u0085\\u2028\\u2029][^\\u0000-\\u001f\\u007f\\u0085\\u2028\\u2029]*$"}},
-        "environment": {"type": "string", "minLength": 1, "pattern": "^[^\\u0000-\\u001f\\u007f\\u0085\\u2028\\u2029]*[^\\s\\u0000-\\u001f\\u007f\\u0085\\u2028\\u2029][^\\u0000-\\u001f\\u007f\\u0085\\u2028\\u2029]*$"}
+        "tooling": {"type": "array", "minItems": 1, "items": {"$ref": "#/$defs/safeString"}},
+        "environment": {"$ref": "#/$defs/safeString"}
       }
     }
   }

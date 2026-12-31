@@ -61,7 +61,7 @@ class OperationalContractTests(unittest.TestCase):
         payload = copy.deepcopy(self.run)
         hostile = "test\u009b31m\u202e\u2066"
         payload["preflight"]["surface"]["product"] = hostile
-        # 1.0.4: validation refuses these controls; display escaping stays as defense in depth.
+        # Validation refuses these controls; display escaping stays as defense in depth.
         errors = validate_run(payload)
         self.assertTrue(any("U+009B" in error for error in errors), errors)
         result = {"valid": True, "receipt": build_receipt(payload)}
@@ -161,14 +161,14 @@ class OperationalContractTests(unittest.TestCase):
         report["run"] = copy.deepcopy(envelope["report"]["run"])
         envelope["preflight"]["capabilities"]["manual_evidence"] = True
         report["scope"]["required_manual_checks"] = copy.deepcopy(envelope["preflight"]["required_manual_checks"])
-        report["scope"]["manual_checks_completed"] = ["focus-order"]
+        report["scope"]["manual_checks_completed"] = ["focus-order-and-visibility"]
         for finding in report["findings"]:
             for evidence in finding["evidence"]:
                 if evidence["type"] == "MANUAL_OBSERVATION":
-                    evidence["manual_check_id"] = "focus-order"
+                    evidence["manual_check_id"] = "focus-order-and-visibility"
         for evidence in report["evidence_log"]:
             if evidence["type"] == "MANUAL_OBSERVATION":
-                evidence["manual_check_id"] = "focus-order"
+                evidence["manual_check_id"] = "focus-order-and-visibility"
         envelope["report"] = report
         self.assertEqual(validate_run(envelope), [])
         proc = subprocess.run(
@@ -193,7 +193,7 @@ class OperationalContractTests(unittest.TestCase):
         envelope["preflight"]["selected_mode"] = "CONTRACT_ONLY"
         envelope["preflight"]["capabilities"]["acquisition"] = "NONE"
         envelope["preflight"]["limitation_acknowledged"] = False
-        envelope["preflight"]["required_manual_checks"] = ["keyboard", "screen-reader"]
+        envelope["preflight"]["required_manual_checks"] = ["keyboard-navigation", "screen-reader-semantics"]
         envelope["acquisition"] = {
             "attempted": False,
             "succeeded": False,
@@ -217,7 +217,7 @@ class OperationalContractTests(unittest.TestCase):
         }
         report["scope"]["included"] = ["Report contract structure only."]
         report["scope"]["excluded"] = ["Every target accessibility claim; no target was acquired."]
-        report["scope"]["required_manual_checks"] = ["keyboard", "screen-reader"]
+        report["scope"]["required_manual_checks"] = ["keyboard-navigation", "screen-reader-semantics"]
         report["scope"]["manual_checks_completed"] = []
         report["automated_result"] = "PASS"
         report["final_status"] = "INCOMPLETE"
@@ -232,6 +232,14 @@ class OperationalContractTests(unittest.TestCase):
             }
         ]
         return envelope
+
+    def test_contract_only_runs_cannot_carry_a_roundtable(self):
+        envelope = self.contract_only_envelope()
+        self.assertEqual(validate_run(envelope), [])
+        envelope["roundtable"] = {}
+        self.assertIn(
+            "CONTRACT_ONLY runs cannot carry a roundtable; there is no target result to review", validate_run(envelope)
+        )
 
     def test_contract_only_runs_establish_structure_only(self):
         laundering = (
@@ -455,10 +463,10 @@ class OperationalContractTests(unittest.TestCase):
         overridden = copy.deepcopy(base)
         overridden["execution"] = {"completed": True, "failure_stage": None, "error": None}
         overridden["report"] = adapt(load("fixtures/failing/manual-fail-after-automation-pass.json"))
-        overridden["report"]["scope"]["manual_checks_completed"] = ["focus-order"]
+        overridden["report"]["scope"]["manual_checks_completed"] = ["focus-order-and-visibility"]
         for item in overridden["report"]["findings"][0]["evidence"] + overridden["report"]["evidence_log"]:
             if item["type"] == "MANUAL_OBSERVATION":
-                item["manual_check_id"] = "focus-order"
+                item["manual_check_id"] = "focus-order-and-visibility"
         self.assertEqual(validate_run(overridden), [])
 
         errored = copy.deepcopy(overridden)
@@ -928,7 +936,7 @@ class OperationalContractTests(unittest.TestCase):
 
 
 class ExecutionFailureContractTests(unittest.TestCase):
-    """Run contract 1.2.0: acquiring a page and finishing an audit are separate events."""
+    """Acquiring a page and finishing an audit are separate events."""
 
     def setUp(self):
         self.run = load("plugins/dravux/skills/dravux/assets/run-envelope-template.json")
@@ -1106,7 +1114,7 @@ class OutputDirectoryContractTests(unittest.TestCase):
     def test_guarded_tree_redirects_beside_the_installation(self):
         with tempfile.TemporaryDirectory() as tmp:
             workspace = Path(tmp).resolve()
-            installed = workspace / "dravux-1.0.4"
+            installed = workspace / "extracted-release"
             nested = installed / "plugins" / "dravux" / "skills" / "dravux"
             nested.mkdir(parents=True)
             (installed / "RELEASE_MANIFEST.json").write_text("{}", encoding="utf-8")
@@ -1122,9 +1130,10 @@ class OutputDirectoryContractTests(unittest.TestCase):
             self.assertTrue(Path(result["output_dir"]).is_dir())
             self.assertEqual(sorted(path.name for path in installed.rglob("dravux-audits")), [])
 
+    @unittest.skipIf(os.name == "nt", "POSIX dir_fd behavior; test_installer.py covers the Windows adapter")
     def test_output_creation_refuses_missing_directory_descriptor_support(self):
         with tempfile.TemporaryDirectory() as tmp:
-            with mock.patch("dravux_run.os.supports_dir_fd", set()):
+            with mock.patch("os.supports_dir_fd", set()):
                 result = resolve_output_dir(Path(tmp), "run-001", True)
             self.assertNotEqual(result["exit_code"], 0)
             self.assertFalse((Path(tmp) / "dravux-audits").exists())
@@ -1140,7 +1149,7 @@ class OutputDirectoryContractTests(unittest.TestCase):
             proc = self.output_dir_cli(["--base", str(installed), "--strict"])
             self.assertEqual(proc.returncode, OUTPUT_DIR_REFUSED_EXIT)
             self.assertEqual(proc.stdout, "")
-            self.assertIn(str(installed), proc.stderr)
+            self.assertIn(json.dumps(str(installed)), proc.stderr)
             self.assertIn("Nothing was created.", proc.stderr)
             self.assertNotIn("Traceback", proc.stderr)
             self.assertEqual(sorted(str(path) for path in workspace.rglob("*")), before)
@@ -1166,6 +1175,7 @@ class OutputDirectoryContractTests(unittest.TestCase):
             self.assertEqual(result["exit_code"], OUTPUT_DIR_REFUSED_EXIT)
             self.assertEqual(sorted(redirected.iterdir()), before)
 
+    @unittest.skipIf(os.name == "nt", "POSIX dir_fd behavior; test_installer.py covers the Windows adapter")
     def test_raced_output_symlink_is_refused_without_redirected_write(self):
         with tempfile.TemporaryDirectory() as tmp:
             workspace = Path(tmp).resolve()
@@ -1218,17 +1228,21 @@ class OutputDirectoryContractTests(unittest.TestCase):
             for name in (f"prefix\n{guarded}", "tab\there", "bidi\u202eevil", "sep\u2028line"):
                 with self.subTest(name=name):
                     base = workspace / name
-                    base.mkdir(parents=True)
+                    can_create = os.name != "nt" or not any(ord(ch) < 0x20 for ch in name)
+                    if can_create:
+                        base.mkdir(parents=True)
                     result = resolve_output_dir(base, None, False)
                     self.assertEqual(result["status"], "INVALID")
                     self.assertEqual(result["exit_code"], 2)
                     self.assertIsNone(result["output_dir"])
-                    self.assertEqual(sorted(path.name for path in base.iterdir()), [])
+                    if can_create:
+                        self.assertEqual(sorted(path.name for path in base.iterdir()), [])
             proc = self.output_dir_cli(["--base", str(workspace / f"prefix\n{guarded}")])
             self.assertEqual(proc.returncode, 2)
             self.assertEqual(proc.stdout, "")
             self.assertEqual(sorted(path.name for path in guarded.iterdir()), ["SKILL.md"])
 
+    @unittest.skipIf(os.name == "nt", "POSIX dir_fd behavior; test_installer.py covers the Windows adapter")
     def test_output_root_renamed_into_guarded_tree_during_child_creation_is_undone(self):
         with tempfile.TemporaryDirectory() as tmp:
             workspace = Path(tmp).resolve()
@@ -1253,6 +1267,7 @@ class OutputDirectoryContractTests(unittest.TestCase):
             self.assertEqual(sorted((guarded / "moved").iterdir()), [])
             self.assertEqual(sorted((workspace / "dravux-audits").iterdir()), [])
 
+    @unittest.skipIf(os.name == "nt", "POSIX dir_fd behavior; test_installer.py covers the Windows adapter")
     def test_ancestor_swapped_for_symlink_into_guarded_tree_during_creation_is_undone(self):
         with tempfile.TemporaryDirectory() as tmp:
             workspace = Path(tmp).resolve()
@@ -1344,26 +1359,6 @@ class OutputDirectoryContractTests(unittest.TestCase):
             for path in sorted(root.rglob("*"))
             if path.is_file()
         }
-
-
-class InstallerProjectDirectoryTests(unittest.TestCase):
-    def test_symlinked_project_dir_is_refused_with_any_trailing_slash_spelling(self):
-        with tempfile.TemporaryDirectory() as tmp:
-            workspace = Path(tmp).resolve()
-            real = workspace / "real"
-            real.mkdir()
-            link = workspace / "link"
-            link.symlink_to(real, target_is_directory=True)
-            env = dict(os.environ, HOME=str(workspace / "home"))
-            for script in ("install.sh", "verify-install.sh"):
-                for spelling in ("", "/", "/.", "//./"):
-                    with self.subTest(script=script, spelling=spelling):
-                        proc = subprocess.run(
-                            ["sh", str(ROOT / script), "--claude", "--project-dir", str(link) + spelling],
-                            capture_output=True, text=True, env=env, timeout=60,
-                        )
-                        self.assertEqual(proc.returncode, 3, proc.stderr)
-            self.assertEqual(sorted(real.iterdir()), [])
 
 
 if __name__ == "__main__":

@@ -1,12 +1,19 @@
 {
   "$schema": "../../schemas/dravux-report.schema.json",
-  "contract_version": "0.2.0",
+  "contract_version": "2.0.0",
   "audit_id": "DRV-PENDING-MANUAL-001",
   "target": {"name": "Automated-only page", "state": "scanner complete", "location": "synthetic", "input_type": "WEBSITE"},
   "scope": {
     "included": ["automated DOM scan"],
     "excluded": [],
-    "required_manual_checks": ["keyboard", "screen-reader"],
+    "required_manual_checks": [
+      "keyboard-navigation",
+      "focus-order-and-visibility",
+      "screen-reader-semantics",
+      "contrast-and-color-use",
+      "zoom-reflow-and-text-spacing",
+      "content-purpose-and-alternatives"
+    ],
     "manual_checks_completed": [],
     "applicability_reason": null
   },

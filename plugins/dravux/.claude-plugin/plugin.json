@@ -1,6 +1,6 @@
 {
   "name": "dravux",
-  "version": "1.0.4",
+  "version": "2.0.0",
   "description": "Capability-aware accessibility testing with validated run receipts and manual-review boundaries.",
   "author": {
     "name": "Dravux Project"

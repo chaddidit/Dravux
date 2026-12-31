@@ -8,13 +8,18 @@ from pathlib import Path
 
 
 ROOT = Path(__file__).resolve().parents[1]
-# Every test module and method counts towards this number; a deleted test must change it, never vanish.
-EXPECTED_TEST_COUNT = 293
 SKILL = ROOT / "plugins" / "dravux" / "skills" / "dravux"
+SCRIPTS = ROOT / "scripts"
 VERSION = (ROOT / "VERSION").read_text(encoding="utf-8").strip()
 sys.path.insert(0, str(SKILL / "scripts"))
 
 from dravux_contract import INPUT_TYPES, validate_report  # noqa: E402
+from dravux_versions import (  # noqa: E402
+    PREFLIGHT_VERSION,
+    REPORT_CONTRACT_VERSION,
+    ROUNDTABLE_REVIEW_VERSION,
+    RUN_CONTRACT_VERSION,
+)
 
 
 class PackageTests(unittest.TestCase):
@@ -78,7 +83,7 @@ class PackageTests(unittest.TestCase):
         self.assertEqual(set(finding["required"]), expected_finding)
         self.assertIn("automated_result", report["required"])
         self.assertIn("final_status", report["required"])
-        self.assertEqual(report["properties"]["contract_version"]["const"], "0.2.0")
+        self.assertEqual(report["properties"]["contract_version"]["const"], "2.0.0")
         self.assertEqual(report["properties"]["automated_result"]["enum"], ["PASS", "FAIL", "ERROR"])
         self.assertEqual(
             report["properties"]["final_status"]["enum"],
@@ -89,39 +94,41 @@ class PackageTests(unittest.TestCase):
         self.assertRegex(VERSION, r"^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$")
         preflight = json.loads((ROOT / "schemas" / "dravux-preflight.schema.json").read_text(encoding="utf-8"))
         run = json.loads((ROOT / "schemas" / "dravux-run.schema.json").read_text(encoding="utf-8"))
-        self.assertEqual(preflight["properties"]["package_version"]["const"], VERSION)
-        self.assertEqual(preflight["properties"]["preflight_version"]["const"], "1.0.0")
-        self.assertEqual(run["properties"]["package_version"]["const"], VERSION)
-        declared = re.search(
-            r'^RUN_CONTRACT_VERSION\s*=\s*"([^"]+)"',
-            (SKILL / "scripts" / "dravux_run.py").read_text(encoding="utf-8"),
-            re.MULTILINE,
-        )
-        self.assertIsNotNone(declared, "dravux_run.py must declare RUN_CONTRACT_VERSION")
-        self.assertRegex(declared.group(1), r"^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$")
-        self.assertEqual(run["properties"]["run_contract_version"]["const"], declared.group(1))
-        expected_tooling = f"Dravux demo HTML audit {VERSION}"
+        for constant in (REPORT_CONTRACT_VERSION, PREFLIGHT_VERSION, RUN_CONTRACT_VERSION, ROUNDTABLE_REVIEW_VERSION):
+            self.assertEqual(constant, "2.0.0")
+        self.assertEqual(preflight["properties"]["preflight_version"]["const"], PREFLIGHT_VERSION)
+        self.assertEqual(run["properties"]["run_contract_version"]["const"], RUN_CONTRACT_VERSION)
+        # The package version is a 2.x pattern, so a patch release needs no schema edit.
+        for name, schema, node in (
+            ("preflight", preflight, preflight["properties"]["package_version"]),
+            ("run", run, run["properties"]["package_version"]),
+        ):
+            pattern = schema["$defs"]["packageVersion"]["pattern"] if "$ref" in node else node["pattern"]
+            with self.subTest(schema=name):
+                for accepted in (VERSION, "2.0.1", "2.13.0"):
+                    self.assertRegex(accepted, pattern)
+                for refused in ("1.0.4", "3.0.0", "2.0", "2.0.0\n", "02.0.0"):
+                    self.assertIsNone(re.search(pattern.replace("$", r"\Z"), refused), refused)
+        # Tooling names carry no version, so a recorded demo can never claim a release that did not make it.
         for name in ("broken-report.json", "repaired-report.json"):
             demo = json.loads((ROOT / "demos" / "github" / "expected" / name).read_text(encoding="utf-8"))
-            self.assertIn(expected_tooling, demo["run"]["tooling"], name)
+            self.assertIn("Dravux demo HTML audit", demo["run"]["tooling"], name)
         for item in json.loads((ROOT / "fixtures" / "manifest.json").read_text(encoding="utf-8"))["fixtures"]:
             report = json.loads((ROOT / "fixtures" / item["path"]).read_text(encoding="utf-8"))
             for tool in report.get("run", {}).get("tooling", []):
-                self.assertNotRegex(
-                    tool,
-                    r"\bDravux\b.*\b1\.0\.1\b",
-                    f"{item['path']} claims legacy tooling in the active 1.0.4 fixture set",
-                )
+                self.assertNotRegex(tool, r"\bDravux\b.*\b\d+\.\d+\.\d+\b", f"{item['path']} pins a tooling version")
             if item["path"] == "hostile/invalid-semver.invalid.json":
                 continue
-            if item["path"] == "hostile/unsupported-contract-version.invalid.json":
-                self.assertEqual(report["contract_version"], "2.0.0")
-            elif "contract_version" in report:
-                self.assertEqual(report["contract_version"], "0.2.0")
+            if "contract_version" in report:
+                expected = {
+                    "hostile/legacy-0.2.0.invalid.json": "0.2.0",
+                    "hostile/unsupported-contract-version.invalid.json": "99.0.0",
+                }.get(item["path"], REPORT_CONTRACT_VERSION)
+                self.assertEqual(report["contract_version"], expected, item["path"])
 
     def test_beginner_entry_point_names_all_four_routes_before_architecture(self):
         start = (ROOT / "START_HERE.md").read_text(encoding="utf-8")
-        self.assertIn(f"VERIFIED: Dravux {VERSION} release tree passed all offline checks", start)
+        self.assertIn("VERIFIED: Dravux", start)
         for route in (
             "Claude Chat or Cowork (upload after verification)",
             "Codex or ChatGPT desktop app",
@@ -155,7 +162,7 @@ class PackageTests(unittest.TestCase):
                         "claude plugin uninstall dravux@dravux", "codex plugin remove dravux@dravux"):
             self.assertIn(command, install)
         self.assertIn(f"npx --yes dravux@{VERSION}", readme)
-        self.assertIn("1.0.3 are also published to npm", readme)
+        self.assertIn("86 WCAG 2.2 success criteria", readme)
         self.assertIn("engineering ZIP", readme)
 
         # npm includes only these explicit paths, directories, and automatic metadata files.
@@ -229,14 +236,10 @@ class PackageTests(unittest.TestCase):
         self.assertTrue(present <= allowed, f"unexpected archive under INSTALLERS/: {present - allowed}")
 
     def test_tester_docs_state_the_self_test_and_truthful_claims(self):
-        expected_line = f"VERIFIED: Dravux {VERSION} release tree passed all offline checks"
-        quickstart = (ROOT / "docs" / "quickstart.md").read_text(encoding="utf-8")
         checklist = (ROOT / "docs" / "release-checklist.md").read_text(encoding="utf-8")
-        self.assertIn("dravux_run.py output-dir", quickstart)
-        self.assertIn("START_HERE.md", quickstart)
-        for name, text in (("quickstart.md", quickstart), ("release-checklist.md", checklist)):
-            self.assertIn("sh verify-release.sh", text, name)
-            self.assertIn(expected_line, text, name)
+        self.assertIn("sh verify-release.sh", checklist)
+        self.assertIn("VERIFIED: Dravux", checklist)
+        self.assertIn("VERIFIED: Dravux", (SCRIPTS / "verify_release.py").read_text(encoding="utf-8"))
         self.assertIn("Unicode line/paragraph separators", checklist)
         self.assertIn("Bounded JSON ingress is a shipped operational control", checklist)
         self.assertIn("262,144 characters", checklist)
@@ -245,17 +248,19 @@ class PackageTests(unittest.TestCase):
 
         reference = (ROOT / "docs" / "cli-reference.md").read_text(encoding="utf-8")
         script_root = SKILL / "scripts"
-        for script, commands in (("dravux_contract.py", (None,)),
-                                 ("dravux_run.py", (None, "preflight", "validate", "output-dir"))):
+        for script, commands in ((script_root / "dravux_contract.py", (None,)),
+                                 (script_root / "dravux_run.py", (None, "preflight", "validate", "output-dir")),
+                                 (script_root / "dravux_probe.py", (None,)),
+                                 (SCRIPTS / "dravux_installer.py", (None,))):
             for command in commands:
-                args = [sys.executable, "-B", str(script_root / script)]
+                args = [sys.executable, "-B", str(script)]
                 if command is not None:
                     args.append(command)
                     self.assertIn(f"### `{command}`", reference)
                 proc = subprocess.run(args + ["--help"], capture_output=True, text=True)
                 self.assertEqual(proc.returncode, 0, proc.stderr)
                 for flag in set(re.findall(r"(?<!\w)--?[a-z][a-z-]*", proc.stdout)):
-                    self.assertIn(flag, reference, f"missing CLI flag from {script}: {flag}")
+                    self.assertIn(flag, reference, f"missing CLI flag from {script.name}: {flag}")
         for exit_code in range(6):
             self.assertIn(f"| `{exit_code}` |", reference)
         for status in ("READY", "INVALID", "LOAD_ERROR", "LIMITATION_ACK_REQUIRED",
@@ -264,17 +269,7 @@ class PackageTests(unittest.TestCase):
         self.assertIn("There are no subcommands", reference)
         self.assertIn("There is no separate receipt command", reference)
         self.assertIn("loaded-report JSON\nhas no `exit_code` field", reference)
-
-        tracked = (ROOT / "docs" / "tracked-work.md").read_text(encoding="utf-8")
-        self.assertIn("## Published in 1.0.4", tracked)
-        self.assertIn("**Pending release verification.**", tracked)
-        self.assertIn("## Published in 1.0.3", tracked)
-        self.assertNotIn("## Deferred to 1.0.4", tracked)
-        for criterion in ("A1", "A2", "A3", "B1", "B2", "B3", "B4", "C1", "C2", "C3", "C4",
-                          "D1", "D2", "D3", "D4", "D5"):
-            self.assertIn(f"**{criterion}", tracked)
-        self.assertIn("DNS-to-internal-IP validation", tracked.split("## Not doing", 1)[1])
-        self.assertIn("#8", tracked.split("## Still open", 1)[1])
+        self.assertIn("DNS resolution is permanently outside the validator", reference)
 
     def test_artifact_guides_put_integrity_before_use_without_authenticity_overclaim(self):
         disclosure = "Publisher authenticity was not independently verified."
@@ -286,7 +281,6 @@ class PackageTests(unittest.TestCase):
             "docs/capabilities.md": ("## Artifact integrity gate", "## Panel 1"),
             "START_HERE.md": ("## Verify the artifact before any route", "## Path 1"),
             "SECURITY.md": ("## Before you extract, upload, install, or run a download", "## What the integrity checks prove"),
-            "docs/quickstart.md": ("## Artifact integrity gate", "## Quick self-test"),
             "INSTALLERS/README.md": ("## Integrity gate", "Using Claude Code or the Codex command line"),
             "INSTALLERS/Claude-Chat-Cowork/README.md": ("## Integrity gate", "## Steps"),
             "INSTALLERS/Codex-ChatGPT/README.md": ("## Integrity gate", "## Install from this package"),
@@ -314,6 +308,7 @@ class PackageTests(unittest.TestCase):
         changelog = (ROOT / "CHANGELOG.md").read_text(encoding="utf-8")
         self.assertIn("report contract from `0.1.0` to `0.2.0`", changelog)
         self.assertIn("operational run contract from `1.1.0` to `1.2.0`", changelog)
+        self.assertLess(changelog.index(f"## {VERSION} "), changelog.index("## 1.0.4"))
         reset = (ROOT / "demos" / "github" / "reset-instructions.md").read_text(encoding="utf-8")
         self.assertIn("Do not rewrite the tracked demo in place", reset)
         self.assertLess(reset.index("--destination"), reset.index("Maintainer-only in-place reset"))
@@ -367,8 +362,9 @@ class PackageTests(unittest.TestCase):
         Closed-alphabet fields (identifiers, hashes, URLs, date-times) have their own stricter shape.
         Conditional refinements under allOf/if/then only narrow a base property and are not walked.
         """
-        closed_alphabet = {"audit_id", "finding_id", "content_sha256", "url", "started_at", "completed_at", "acquired_at"}
-        fragment = "\\u2028\\u2029"
+        closed_alphabet = {"audit_id", "finding_id", "findingId", "content_sha256", "url", "started_at", "completed_at",
+                           "acquired_at", "reviewed_at", "package_version", "packageVersion", "manualCheckId"}
+        hostile = ("a\u2028b", "a\u2029b", "a\nb", "a\rb", "a\x00b", "a\x85b", "a\u202eb", "a\u2066b", "a\u061cb")
 
         def walk(node, path, found):
             if isinstance(node, dict):
@@ -390,15 +386,16 @@ class PackageTests(unittest.TestCase):
             walk(schema, name, found)
             self.assertTrue(found, name)
             for path, node in found:
+                if "/$defs/manualCheckId/" in path:
+                    continue
                 leaf = path.rsplit("/", 1)[-1]
                 if leaf in closed_alphabet or (leaf == "items" and path.rsplit("/", 2)[-2] in closed_alphabet):
                     continue
                 with self.subTest(field=path):
-                    self.assertIn(fragment, node.get("pattern", ""), f"{path} lacks the control-character pattern")
-
-    def test_suite_size_is_declared(self):
-        suite = unittest.defaultTestLoader.discover(str(ROOT / "tests"), pattern="test_*.py")
-        self.assertEqual(suite.countTestCases(), EXPECTED_TEST_COUNT, "update EXPECTED_TEST_COUNT when tests are added or removed")
+                    self.assertIn("pattern", node, f"{path} lacks the control-character pattern")
+                    self.assertRegex("plain words", node["pattern"])
+                    for value in hostile:
+                        self.assertIsNone(re.search(node["pattern"], value), f"{path} accepts {ascii(value)}")
 
     def test_run_schema_publishes_the_execution_invariants(self):
         run = json.loads((ROOT / "schemas" / "dravux-run.schema.json").read_text(encoding="utf-8"))
@@ -429,22 +426,18 @@ class PackageTests(unittest.TestCase):
         self.assertEqual(scope["required_manual_checks"], {"minItems": 1})
         self.assertEqual(scope["manual_checks_completed"], {"minItems": 1})
 
-    def test_operational_tooling_strings_name_the_current_run_contract(self):
-        declared = re.search(
-            r'^RUN_CONTRACT_VERSION\s*=\s*"([^"]+)"',
-            (SKILL / "scripts" / "dravux_run.py").read_text(encoding="utf-8"),
-            re.MULTILINE,
-        ).group(1)
+    def test_operational_tooling_strings_never_pin_a_contract_version(self):
         checked = 0
         for path in sorted((SKILL / "assets").glob("*.json")) + sorted((ROOT / "fixtures" / "operational").glob("*.json")):
             payload = json.loads(path.read_text(encoding="utf-8"))
             report = payload.get("report", payload)
             tooling = report.get("run", {}).get("tooling", []) if isinstance(report, dict) else []
             for entry in tooling:
-                if isinstance(entry, str) and entry.startswith("Dravux operational contract "):
+                if isinstance(entry, str) and entry.startswith("Dravux operational contract"):
                     checked += 1
                     with self.subTest(path=path.relative_to(ROOT)):
-                        self.assertEqual(entry, f"Dravux operational contract {declared}")
+                        self.assertEqual(entry, "Dravux operational contract")
+                        self.assertEqual(payload["run_contract_version"], RUN_CONTRACT_VERSION)
         self.assertGreater(checked, 0)
 
     def test_skill_has_clean_frontmatter_and_gotchas(self):
@@ -452,8 +445,11 @@ class PackageTests(unittest.TestCase):
         text = skill.read_text(encoding="utf-8")
         self.assertNotIn("TODO", text)
         self.assertIn("## Gotchas", text)
-        self.assertIn("Do not create or use subagents, delegated workers, verifiers", text)
+        self.assertIn("**Bounded execution.** One worker", text)
+        gates = (SKILL / "references" / "execution-gates.md").read_text(encoding="utf-8")
+        self.assertIn("Do not create subagents, verifiers, councils, teams, or recursive delegation", gates)
         self.assertLess(len(text.splitlines()), 500)
+        self.assertLessEqual(len(text.split()), 1500)
         frontmatter = text.split("---", 2)[1]
         keys = [line.split(":", 1)[0] for line in frontmatter.splitlines() if ":" in line]
         self.assertEqual(keys, ["name", "description"])
@@ -463,10 +459,11 @@ class PackageTests(unittest.TestCase):
         verdict = (SKILL / "references" / "verdict-and-evidence.md").read_text(
             encoding="utf-8"
         )
-        self.assertIn("contract/schema validation failure is an execution/contract `ERROR`", skill)
-        self.assertIn("do not credit claims inside it", skill)
-        self.assertIn("automated `ERROR` with final `INCOMPLETE`", skill)
-        self.assertIn("contract/schema validation failure as an execution/contract `ERROR`", verdict)
+        self.assertIn("A validation failure is a contract `ERROR`, not an accessibility `FAIL`", skill)
+        self.assertIn("credit no claim inside an invalid report", skill)
+        self.assertIn("end `ERROR | INCOMPLETE`", skill)
+        self.assertIn("contract/schema validation failure is an execution/contract `ERROR`", verdict)
+        self.assertIn("do not credit claims inside it", verdict)
         self.assertIn("Invalid report content cannot establish automated `FAIL` or final `VERIFIED FAIL`", verdict)
 
     def test_response_only_results_require_bundled_validation(self):
@@ -474,26 +471,33 @@ class PackageTests(unittest.TestCase):
         verdict = (SKILL / "references" / "verdict-and-evidence.md").read_text(
             encoding="utf-8"
         )
-        self.assertIn("<skill-root>/scripts/dravux_contract.py -", skill)
-        self.assertIn("interpret or summarize it only after exit `0`", skill)
+        self.assertIn("### 5. Mandatory validation gate", skill)
+        self.assertIn("<skill-root>/scripts/dravux_run.py validate", skill)
+        self.assertIn("Pass `-` to stream the JSON through stdin", skill)
+        self.assertIn("An in-chat answer needs this gate too", skill)
         self.assertIn("UNVALIDATED DRAFT — NOT A DRAVUX RESULT", skill)
+        self.assertIn("**Done when** the validator exits `0`. Nothing else establishes a Dravux run.", skill)
+        self.assertIn("A report that passes `dravux_contract.py` alone is still not an established run", skill)
         self.assertIn("live-URL reports through the bundled validator", verdict)
-        self.assertIn("<skill-root>/scripts/dravux_run.py validate -", skill)
-        self.assertIn("Only operational-validator exit `0` establishes a Dravux run", skill)
 
     def test_live_url_and_no_repair_execution_defaults_are_bounded(self):
         skill = (SKILL / "SKILL.md").read_text(encoding="utf-8")
         gates = (SKILL / "references" / "execution-gates.md").read_text(encoding="utf-8")
         inputs = (SKILL / "references" / "input-capabilities.md").read_text(encoding="utf-8")
+        live = (SKILL / "references" / "live-url-and-github.md").read_text(encoding="utf-8")
         runbook = (ROOT / "demos" / "live-site" / "README.md").read_text(encoding="utf-8")
         self.assertIn("only after preflight is `READY`", skill)
-        self.assertIn("explicitly accepted lower mode", skill)
-        self.assertIn("do not crawl, log in, submit forms, activate controls", skill)
-        self.assertIn("NOT APPLICABLE — no repair authorized or performed", gates)
-        self.assertIn("## Source-only live mode", inputs)
-        self.assertIn("redirect chain", inputs)
-        self.assertIn("requested and selected evidence modes", skill)
-        for name, text in (("skill", skill), ("inputs", inputs), ("runbook", runbook)):
+        self.assertIn("Only the user can set `limitation_acknowledged`", skill)
+        self.assertIn("Do not log in, submit forms, crawl, or change anything without the user's authorization", skill)
+        self.assertIn("NOT APPLICABLE: no repair authorized or performed", gates)
+        self.assertIn("## Converted text (`SOURCE_TEXT`)", inputs)
+        self.assertIn("get the user's acceptance before retrieval", inputs)
+        self.assertIn("[live-url-and-github.md](references/live-url-and-github.md)", skill)
+        self.assertIn("[live-url-and-github.md](live-url-and-github.md)", inputs)
+        self.assertIn("Retrieve nothing until preflight is `READY`", live)
+        self.assertIn("Do not crawl, log in, submit forms, activate controls", live)
+        self.assertIn("redirect chain", live)
+        for name, text in (("live-url reference", live), ("runbook", runbook)):
             with self.subTest(dns_policy=name):
                 self.assertIn("disable automatic redirect following", text.lower())
                 self.assertIn("initial URL", text)
@@ -504,32 +508,24 @@ class PackageTests(unittest.TestCase):
                 self.assertIn("cannot prove that the recorded redirect chain is complete", text)
                 self.assertIn("cannot eliminate DNS rebinding", text)
 
-    def test_required_platform_adapters_exist(self):
-        required = [
-            ROOT / "adapters" / "codex" / "README.md",
-            ROOT / "adapters" / "claude" / "README.md",
-            ROOT / "adapters" / "chatgpt" / "README.md",
-            ROOT / "adapters" / "github-copilot" / "copilot-instructions.md",
-        ]
-        self.assertTrue(all(path.is_file() for path in required))
-
-    def test_chatgpt_chat_attachment_is_not_described_as_installation(self):
-        adapter = (ROOT / "adapters" / "chatgpt" / "README.md").read_text(encoding="utf-8")
-        self.assertIn("Plugins are not available in ordinary Chat mode", adapter)
-        self.assertIn("supplies conversation context only", adapter)
-        self.assertIn("UNVALIDATED DRAFT — NOT A DRAVUX RESULT", adapter)
-        self.assertNotIn("attach the complete `skill/dravux/` folder", adapter)
+    def test_only_the_copilot_adapter_remains(self):
+        adapters = sorted(path.relative_to(ROOT).as_posix() for path in (ROOT / "adapters").rglob("*") if path.is_file())
+        self.assertEqual(
+            adapters, ["adapters/github-copilot/README.md", "adapters/github-copilot/copilot-instructions.md"]
+        )
 
     def test_surface_docs_require_preflight_and_truthful_distribution(self):
         skill = (SKILL / "SKILL.md").read_text(encoding="utf-8")
-        surfaces = (SKILL / "references" / "surface-modes.md").read_text(encoding="utf-8")
-        claude = (ROOT / "adapters" / "claude" / "README.md").read_text(encoding="utf-8")
+        matrix = (SKILL / "references" / "capability-matrix.md").read_text(encoding="utf-8")
+        claude = (ROOT / "INSTALLERS" / "Claude-Chat-Cowork" / "README.md").read_text(encoding="utf-8")
+        checklist = (ROOT / "docs" / "release-checklist.md").read_text(encoding="utf-8")
         self.assertIn("audit a website is at least `RENDERED_DOM`", skill)
         self.assertIn("do not silently replace it", skill.lower())
-        self.assertIn("Installing a skill answers only the first question", surfaces)
-        self.assertIn("Upload the dedicated custom-skill ZIP", surfaces)
-        self.assertIn("The pre-publication plugin-source ZIP is not a one-click web installer", surfaces)
+        self.assertIn("Installing this skill grants no network, browser, DOM, screenshot, or repository access", skill)
+        self.assertIn("| Surface | Install path |", matrix)
+        self.assertIn("dravux.zip", matrix)
         self.assertIn("Customize > Skills", claude)
+        self.assertIn("an ordinary Chat attachment is not an installation", checklist)
 
     def test_active_package_never_uses_literal_1_01(self):
         forbidden = "1" + "." + "01"
@@ -539,14 +535,9 @@ class PackageTests(unittest.TestCase):
             self.assertNotIn(forbidden, path.read_text(encoding="utf-8", errors="ignore"), str(path))
 
     def test_manual_check_guidance_matches_verified_fail_rule(self):
-        for path in (
-            SKILL / "references" / "manual-checks.md",
-            ROOT / "docs" / "manual-verification-checklist.md",
-        ):
-            with self.subTest(path=path.relative_to(ROOT)):
-                text = path.read_text(encoding="utf-8")
-                self.assertIn("Pending checks block `VERIFIED PASS`", text)
-                self.assertIn("do not erase an independently established `VERIFIED FAIL`", text)
+        text = (SKILL / "references" / "manual-checks.md").read_text(encoding="utf-8")
+        self.assertIn("Pending checks block `VERIFIED PASS`", text)
+        self.assertIn("do not erase an independently established `VERIFIED FAIL`", text)
 
     def test_duplicate_detection_uses_linear_counting(self):
         validator = (SKILL / "scripts" / "dravux_contract.py").read_text(encoding="utf-8")

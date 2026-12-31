@@ -55,8 +55,6 @@ class DistributionTests(unittest.TestCase):
     def test_end_user_docs_match_raw_and_plugin_routes(self):
         readme = (ROOT / "README.md").read_text(encoding="utf-8")
         install_guide = (ROOT / "docs" / "install.md").read_text(encoding="utf-8")
-        claude_adapter = (ROOT / "adapters" / "claude" / "README.md").read_text(encoding="utf-8")
-        codex_adapter = (ROOT / "adapters" / "codex" / "README.md").read_text(encoding="utf-8")
 
         for expected in (
             "/dravux:dravux",
@@ -69,17 +67,21 @@ class DistributionTests(unittest.TestCase):
         self.assertIn(f"/blob/v{VERSION}/docs/install.md", readme)
         self.assertIn(f"/blob/v{VERSION}/docs/troubleshooting.md", readme)
         self.assertTrue((ROOT / "docs/troubleshooting.md").read_text(encoding="utf-8").startswith("# Troubleshooting\n"))
-        self.assertIn("/dravux:dravux", claude_adapter)
-        self.assertIn("$dravux:dravux", codex_adapter)
-        self.assertIn('cd "$DRAVUX_COPY"', claude_adapter)
-        self.assertIn('cd "$DRAVUX_COPY"', codex_adapter)
-        self.assertIn("plugins/dravux/skills/dravux", claude_adapter)
-        self.assertIn("plugins/dravux/skills/dravux", codex_adapter)
-        quickstart = (ROOT / "docs" / "quickstart.md").read_text(encoding="utf-8")
+        self.assertIn("plugins/dravux/skills/dravux", install_guide)
         operational_readme = (ROOT / "fixtures" / "operational" / "README.md").read_text(encoding="utf-8")
-        self.assertNotIn("skill/dravux/", quickstart)
-        self.assertNotIn("skill/dravux/", operational_readme)
-        self.assertIn("plugins/dravux/skills/dravux/", quickstart)
+        for name, text in (("install.md", install_guide), ("operational README", operational_readme)):
+            self.assertNotRegex(text, r"(?<![\w/])skill/dravux/", name)
+        # No shipped document may point at a file that 2.0.0 retired.
+        retired = ("install.sh", "verify-install.sh", "quickstart.md", "tracked-work.md", "surface-modes.md",
+                   "github-evidence.md", "install_safety.py", "run_tests.py")
+        for path in sorted(ROOT.rglob("*.md")):
+            relative = path.relative_to(ROOT).as_posix()
+            if relative.startswith((".git/", "dist-release/")) or relative == "CHANGELOG.md":
+                continue
+            text = path.read_text(encoding="utf-8")
+            for name in retired:
+                with self.subTest(document=relative, retired=name):
+                    self.assertNotIn(name, text)
 
         marketplace = json.loads((ROOT / ".agents" / "plugins" / "marketplace.json").read_text(encoding="utf-8"))
         entry = marketplace["plugins"][0]
@@ -104,7 +106,7 @@ class DistributionTests(unittest.TestCase):
             Path("out/generated.json"),
             Path("session.log"),
             Path("dist-release/SHA256SUMS.txt"),
-            Path("dravux-1.0.4.tgz"),
+            Path(f"dravux-{VERSION}.tgz"),
             Path("node_modules/example/package.json"),
         )
         for path in excluded:
@@ -112,399 +114,6 @@ class DistributionTests(unittest.TestCase):
                 self.assertTrue(should_exclude(path))
         self.assertFalse(should_exclude(Path(".agents/plugins/marketplace.json")))
         self.assertFalse(should_exclude(Path(".claude-plugin/marketplace.json")))
-
-    def run_script(self, name, *args, cwd=None, home=None):
-        env = os.environ.copy()
-        env["PYTHONDONTWRITEBYTECODE"] = "1"
-        if home is not None:
-            env["HOME"] = str(home)
-        return subprocess.run(
-            ["sh", str(ROOT / name), *map(str, args)],
-            cwd=cwd,
-            env=env,
-            check=False,
-            capture_output=True,
-            text=True,
-        )
-
-    def test_source_special_file_is_refused_before_copy(self):
-        with tempfile.TemporaryDirectory() as tmp:
-            base = Path(tmp)
-            source = copy_release_tree(base / "release")
-            project = base / "project"
-            project.mkdir()
-            os.mkfifo(source / "plugins/dravux/skills/dravux/hostile-pipe")
-            proc = subprocess.run(["sh", str(source / "install.sh"), "--codex", "--project-dir", str(project)],
-                                  capture_output=True, text=True, timeout=10)
-            self.assertNotEqual(proc.returncode, 0)
-            self.assertIn("special file", proc.stderr)
-            self.assertFalse((project / ".agents").exists())
-
-    def test_staging_special_files_and_symlinks_are_refused(self):
-        for kind in ("symlink", "fifo"):
-            with self.subTest(kind=kind), tempfile.TemporaryDirectory() as tmp:
-                base = Path(tmp)
-                project = base / "project"
-                project.mkdir()
-                wrappers = base / "bin"
-                wrappers.mkdir()
-                sentinel = base / "untouched"
-                sentinel.write_text("untouched")
-                sentinel.chmod(0o600)
-                wrapper = wrappers / "cp"
-                wrapper.write_text("#!" + sys.executable + "\nimport os, subprocess, sys\n"
-                    + "subprocess.run([" + repr(shutil.which("cp")) + "] + sys.argv[1:], check=True)\n"
-                    + "target = os.path.join(sys.argv[-1], 'injected')\n"
-                    + ("os.symlink(" + repr(str(sentinel)) + ", target)\n" if kind == "symlink" else "os.mkfifo(target)\n"))
-                wrapper.chmod(0o755)
-                proc = subprocess.run(["sh", str(ROOT / "install.sh"), "--codex", "--project-dir", str(project)],
-                    env=dict(os.environ, PATH=str(wrappers) + os.pathsep + os.environ["PATH"]),
-                    capture_output=True, text=True, timeout=15)
-                self.assertNotEqual(proc.returncode, 0, proc.stdout)
-                self.assertIn("Staging contains", proc.stderr)
-                self.assertFalse((project / ".agents/skills/dravux").exists())
-                self.assertEqual(sentinel.stat().st_mode & 0o777, 0o600)
-                self.assertEqual(list((project / ".agents/skills").iterdir()), [])
-
-    def test_finalization_refuses_parent_and_staging_substitution(self):
-        for kind in ("symlink-parent", "replacement-parent", "replacement-staging"):
-            with self.subTest(kind=kind), tempfile.TemporaryDirectory() as tmp:
-                base = Path(tmp)
-                project = base / "project"
-                project.mkdir()
-                wrappers = base / "bin"
-                wrappers.mkdir()
-                wrapper = wrappers / "python3"
-                hook = """import os, pathlib, sys
-if len(sys.argv) > 3 and sys.argv[3] == 'finalize':
-    project = pathlib.Path(sys.argv[4])
-    platform = project / sys.argv[5]
-    staging_name = sys.argv[6]
-    if KIND == 'replacement-staging':
-        (platform / 'skills' / staging_name).rename(platform / 'skills' / 'validated-original')
-        substitute = platform / 'skills' / staging_name
-    else:
-        platform.rename(project / 'validated-original')
-        if KIND == 'symlink-parent':
-            outside = project.parent / 'outside'
-            outside.mkdir()
-            platform.symlink_to(outside, target_is_directory=True)
-        substitute = platform / 'skills' / staging_name
-    substitute.mkdir(parents=True)
-    (substitute / 'SKILL.md').write_text('unvalidated substitute')
-os.execv(PYTHON, [PYTHON] + sys.argv[1:])
-""".replace('KIND', repr(kind)).replace('PYTHON', repr(sys.executable))
-                wrapper.write_text("#!" + sys.executable + "\n" + hook)
-                wrapper.chmod(0o755)
-                proc = subprocess.run(["sh", str(ROOT / "install.sh"), "--codex", "--project-dir", str(project)],
-                    env=dict(os.environ, PATH=str(wrappers) + os.pathsep + os.environ["PATH"]),
-                    capture_output=True, text=True, timeout=15)
-                self.assertNotEqual(proc.returncode, 0, proc.stdout)
-                self.assertNotIn("INSTALLED:", proc.stdout)
-                self.assertFalse((project / ".agents/skills/dravux").exists())
-                substitutes = list((project / ".agents/skills").glob(".dravux-install.*/SKILL.md"))
-                self.assertEqual(len(substitutes), 1)
-                self.assertEqual(substitutes[0].read_text(), "unvalidated substitute")
-                self.assertIn("cleanup refused", proc.stderr)
-
-    def test_finalization_refuses_raced_destination(self):
-        with tempfile.TemporaryDirectory() as tmp:
-            base = Path(tmp)
-            project = base / "project"
-            project.mkdir()
-            wrappers = base / "bin"
-            wrappers.mkdir()
-            wrapper = wrappers / "python3"
-            wrapper.write_text("#!" + sys.executable + "\nimport os, sys\n"
-                + "if len(sys.argv) > 3 and sys.argv[3] == 'finalize':\n"
-                + "    destination = os.path.join(sys.argv[4], sys.argv[5], 'skills', 'dravux')\n    os.mkdir(destination)\n"
-                + "    open(os.path.join(destination, 'sentinel'), 'w').write('untouched')\n"
-                + "os.execv(" + repr(sys.executable) + ", [" + repr(sys.executable) + "] + sys.argv[1:])\n")
-            wrapper.chmod(0o755)
-            proc = subprocess.run(["sh", str(ROOT / "install.sh"), "--codex", "--project-dir", str(project)],
-                env=dict(os.environ, PATH=str(wrappers) + os.pathsep + os.environ["PATH"]),
-                capture_output=True, text=True, timeout=15)
-            self.assertNotEqual(proc.returncode, 0, proc.stdout)
-            self.assertNotIn("INSTALLED:", proc.stdout)
-            destination = project / ".agents/skills/dravux"
-            self.assertEqual([path.name for path in destination.iterdir()], ["sentinel"])
-            self.assertEqual((destination / "sentinel").read_text(), "untouched")
-            self.assertEqual([path.name for path in destination.parent.iterdir()], ["dravux"])
-
-    def test_all_raw_install_destinations_and_unrelated_working_directory(self):
-        with tempfile.TemporaryDirectory(prefix="dravux install space ") as tmp:
-            base = Path(tmp)
-            unrelated = base / "unrelated Ω directory"
-            unrelated.mkdir()
-            project = base / "Project With Spaces Ω"
-            project.mkdir()
-            home = base / "Home With Spaces Ω"
-            home.mkdir()
-            cases = (
-                ("--claude", "--project-dir", project, project / ".claude/skills/dravux"),
-                ("--codex", "--project-dir", project, project / ".agents/skills/dravux"),
-                ("--claude", "--personal", None, home / ".claude/skills/dravux"),
-                ("--codex", "--personal", None, home / ".agents/skills/dravux"),
-            )
-            for platform, scope, scope_value, destination in cases:
-                with self.subTest(platform=platform, scope=scope):
-                    args = [platform, scope]
-                    if scope_value is not None:
-                        args.append(scope_value)
-                    installed = self.run_script("install.sh", *args, cwd=unrelated, home=home)
-                    self.assertEqual(installed.returncode, 0, installed.stderr)
-                    self.assertTrue(destination.is_dir())
-                    for name in ("LICENSE", "THIRD_PARTY_NOTICES.md"):
-                        self.assertEqual((destination / name).read_bytes(), (ROOT / name).read_bytes())
-                    self.assertEqual(tree_digest(SOURCE), tree_digest(destination))
-                    before = tree_digest(destination)
-                    verified = self.run_script("verify-install.sh", *args, cwd=unrelated, home=home)
-                    self.assertEqual(verified.returncode, 0, verified.stderr)
-                    self.assertIn("VERIFIED: installed Dravux", verified.stdout)
-                    self.assertEqual(before, tree_digest(destination), "verification must be read-only")
-
-    def test_existing_destinations_are_never_overwritten(self):
-        with tempfile.TemporaryDirectory() as tmp:
-            base = Path(tmp)
-            cases = ("file", "directory", "symlink", "broken-symlink")
-            for kind in cases:
-                with self.subTest(kind=kind):
-                    project = base / kind
-                    project.mkdir()
-                    destination = project / ".claude/skills/dravux"
-                    destination.parent.mkdir(parents=True)
-                    if kind == "file":
-                        destination.write_text("keep", encoding="utf-8")
-                    elif kind == "directory":
-                        destination.mkdir()
-                        (destination / "keep.txt").write_text("keep", encoding="utf-8")
-                    elif kind == "symlink":
-                        target = project / "target"
-                        target.mkdir()
-                        destination.symlink_to(target, target_is_directory=True)
-                    else:
-                        destination.symlink_to(project / "missing", target_is_directory=True)
-                    marker = os.readlink(destination) if destination.is_symlink() else (
-                        destination.read_text(encoding="utf-8") if destination.is_file() else tree_digest(destination)
-                    )
-                    result = self.run_script("install.sh", "--claude", "--project-dir", project)
-                    self.assertEqual(result.returncode, 4, result.stderr)
-                    current = os.readlink(destination) if destination.is_symlink() else (
-                        destination.read_text(encoding="utf-8") if destination.is_file() else tree_digest(destination)
-                    )
-                    self.assertEqual(marker, current)
-
-    def test_second_install_refuses_and_preserves_first_copy(self):
-        with tempfile.TemporaryDirectory() as tmp:
-            project = Path(tmp) / "project"
-            project.mkdir()
-            args = ("--codex", "--project-dir", project)
-            first = self.run_script("install.sh", *args)
-            self.assertEqual(first.returncode, 0, first.stderr)
-            destination = project / ".agents/skills/dravux"
-            before = tree_digest(destination)
-            second = self.run_script("install.sh", *args)
-            self.assertEqual(second.returncode, 4, second.stderr)
-            self.assertEqual(before, tree_digest(destination))
-
-    def test_invalid_scope_preflight_writes_nothing(self):
-        with tempfile.TemporaryDirectory() as tmp:
-            base = Path(tmp)
-            missing = base / "missing"
-            result = self.run_script("install.sh", "--claude", "--project-dir", missing)
-            self.assertEqual(result.returncode, 3)
-            self.assertFalse(missing.exists())
-
-            for home in ("", "relative-home", "/"):
-                with self.subTest(home=home):
-                    result = self.run_script("install.sh", "--codex", "--personal", home=home)
-                    self.assertEqual(result.returncode, 3)
-
-    def test_verifier_rejects_tampered_and_extra_files(self):
-        with tempfile.TemporaryDirectory() as tmp:
-            project = Path(tmp) / "project"
-            project.mkdir()
-            args = ("--claude", "--project-dir", project)
-            self.assertEqual(self.run_script("install.sh", *args).returncode, 0)
-            destination = project / ".claude/skills/dravux"
-            (destination / "SKILL.md").write_text("tampered", encoding="utf-8")
-            tampered = self.run_script("verify-install.sh", *args)
-            self.assertEqual(tampered.returncode, 5)
-
-        with tempfile.TemporaryDirectory() as tmp:
-            project = Path(tmp) / "project"
-            project.mkdir()
-            args = ("--codex", "--project-dir", project)
-            self.assertEqual(self.run_script("install.sh", *args).returncode, 0)
-            destination = project / ".agents/skills/dravux"
-            (destination / "unexpected.txt").write_text("extra", encoding="utf-8")
-            extra = self.run_script("verify-install.sh", *args)
-            self.assertEqual(extra.returncode, 5)
-
-    def test_installed_modes_are_normalized_and_verified(self):
-        import stat
-
-        with tempfile.TemporaryDirectory() as tmp:
-            project = Path(tmp) / "project"
-            project.mkdir()
-            args = ("--claude", "--project-dir", project)
-            # A restrictive umask must not leak into the installed copy: the installer sets the modes itself.
-            installed = subprocess.run(
-                ["sh", "-c", 'umask 077; sh "$0" "$@"', str(ROOT / "install.sh"), *map(str, args)],
-                env=dict(os.environ, PYTHONDONTWRITEBYTECODE="1"), check=False, capture_output=True, text=True,
-            )
-            self.assertEqual(installed.returncode, 0, installed.stderr)
-            destination = project / ".claude/skills/dravux"
-            self.assertEqual(stat.S_IMODE(destination.stat().st_mode), 0o755)
-            self.assertEqual(stat.S_IMODE((destination / "SKILL.md").stat().st_mode), 0o644)
-            self.assertEqual(stat.S_IMODE((destination / "scripts").stat().st_mode), 0o755)
-            self.assertEqual(self.run_script("verify-install.sh", *args).returncode, 0)
-
-            (destination / "SKILL.md").chmod(0o666)
-            writable = self.run_script("verify-install.sh", *args)
-            self.assertEqual(writable.returncode, 5, writable.stderr)
-            self.assertIn("group- or world-writable", writable.stderr)
-            (destination / "SKILL.md").chmod(0o644)
-
-            (destination / "scripts" / "dravux_run.py").chmod(0o755)
-            drifted = self.run_script("verify-install.sh", *args)
-            self.assertEqual(drifted.returncode, 5, drifted.stderr)
-            self.assertIn("executable bits differ", drifted.stderr)
-            (destination / "scripts" / "dravux_run.py").chmod(0o644)
-            self.assertEqual(self.run_script("verify-install.sh", *args).returncode, 0)
-
-    def test_installer_rejects_platform_and_skills_parent_symlinks_without_writing_through(self):
-        with tempfile.TemporaryDirectory() as tmp:
-            base = Path(tmp)
-            for component in ("platform", "skills"):
-                with self.subTest(component=component):
-                    project = base / component
-                    project.mkdir()
-                    redirected = project / "redirected"
-                    redirected.mkdir()
-                    platform = project / ".agents"
-                    if component == "platform":
-                        platform.symlink_to(redirected, target_is_directory=True)
-                    else:
-                        platform.mkdir()
-                        (platform / "skills").symlink_to(redirected, target_is_directory=True)
-                    before = sorted(redirected.iterdir())
-                    rejected = self.run_script("install.sh", "--codex", "--project-dir", project)
-                    self.assertEqual(rejected.returncode, 4, rejected.stderr)
-                    self.assertEqual(sorted(redirected.iterdir()), before)
-                    self.assertNotIn("Traceback", rejected.stderr)
-
-    def test_installer_creates_private_parents_and_preserves_existing_safe_modes(self):
-        import stat
-
-        with tempfile.TemporaryDirectory() as tmp:
-            base = Path(tmp)
-            fresh = base / "fresh"
-            fresh.mkdir()
-            installed = self.run_script("install.sh", "--codex", "--project-dir", fresh)
-            self.assertEqual(installed.returncode, 0, installed.stderr)
-            self.assertEqual(stat.S_IMODE((fresh / ".agents").stat().st_mode), 0o700)
-            self.assertEqual(stat.S_IMODE((fresh / ".agents" / "skills").stat().st_mode), 0o700)
-
-            existing = base / "existing"
-            skills = existing / ".agents" / "skills"
-            skills.mkdir(parents=True)
-            (existing / ".agents").chmod(0o755)
-            skills.chmod(0o755)
-            before = (stat.S_IMODE((existing / ".agents").stat().st_mode), stat.S_IMODE(skills.stat().st_mode))
-            installed = self.run_script("install.sh", "--codex", "--project-dir", existing)
-            self.assertEqual(installed.returncode, 0, installed.stderr)
-            after = (stat.S_IMODE((existing / ".agents").stat().st_mode), stat.S_IMODE(skills.stat().st_mode))
-            self.assertEqual(after, before, "installer changed pre-existing parent modes")
-
-    def test_installer_and_verifier_reject_unsafe_or_aliased_parent_chains(self):
-        with tempfile.TemporaryDirectory() as tmp:
-            base = Path(tmp)
-            unsafe = base / "unsafe"
-            platform = unsafe / ".agents"
-            platform.mkdir(parents=True)
-            platform.chmod(0o777)
-            rejected = self.run_script("install.sh", "--codex", "--project-dir", unsafe)
-            self.assertEqual(rejected.returncode, 4, rejected.stderr)
-            self.assertFalse((platform / "skills").exists())
-
-            project = base / "installed"
-            project.mkdir()
-            args = ("--codex", "--project-dir", project)
-            installed = self.run_script("install.sh", *args)
-            self.assertEqual(installed.returncode, 0, installed.stderr)
-            skills = project / ".agents" / "skills"
-            skills.chmod(0o777)
-            verified = self.run_script("verify-install.sh", *args)
-            self.assertEqual(verified.returncode, 5, verified.stderr)
-            self.assertIn("world-writable install entry", verified.stderr)
-            self.assertIn("unsafe owner, group or mode", verified.stderr)
-            skills.chmod(0o700)
-
-            physical = project / ".agents-real"
-            (project / ".agents").rename(physical)
-            (project / ".agents").symlink_to(physical, target_is_directory=True)
-            verified = self.run_script("verify-install.sh", *args)
-            self.assertEqual(verified.returncode, 4, verified.stderr)
-            self.assertIn("symlink", verified.stderr)
-
-    def test_shell_entry_points_never_write_bytecode_into_the_working_directory(self):
-        """Every python3 call carries -B (or the env var); a relative HOME must leave the cwd untouched.
-
-        Apple's python3 resolves its bytecode cache under HOME, so a relative HOME once made the
-        version probe write a cache tree into whatever directory the script was run from.
-        """
-        for name in ("install.sh", "verify-install.sh", "verify-release.sh"):
-            for line in (ROOT / name).read_text(encoding="utf-8").splitlines():
-                stripped = line.strip()
-                if stripped.startswith(("#", "printf")) or "command -v python3" in stripped or "python3 " not in stripped:
-                    continue
-                with self.subTest(script=name, line=stripped):
-                    self.assertTrue("python3 -B" in stripped or "PYTHONDONTWRITEBYTECODE=1 python3" in stripped, stripped)
-        env = {key: value for key, value in os.environ.items() if key != "PYTHONDONTWRITEBYTECODE"}
-        env["HOME"] = "relative-home"
-        with tempfile.TemporaryDirectory() as tmp:
-            for name in ("install.sh", "verify-install.sh"):
-                proc = subprocess.run(
-                    ["sh", str(ROOT / name), "--codex", "--personal"], cwd=tmp, env=env, check=False, capture_output=True, text=True
-                )
-                self.assertEqual(proc.returncode, 3, proc.stderr)
-            self.assertEqual(sorted(Path(tmp).rglob("*")), [], "a shell entry point wrote into the working directory")
-
-    def test_personal_home_symlink_is_canonicalized_before_destination_checks(self):
-        with tempfile.TemporaryDirectory() as tmp:
-            physical = Path(tmp) / "private" / "var"
-            physical.mkdir(parents=True)
-            physical_resolved = Path(os.path.realpath(physical))
-            alias = Path(tmp) / "var"
-            alias.symlink_to(physical, target_is_directory=True)
-            first = self.run_script("install.sh", "--codex", "--personal", home=alias)
-            self.assertEqual(first.returncode, 0, first.stderr)
-            destination = physical_resolved / ".agents" / "skills" / "dravux"
-            self.assertTrue(destination.is_dir())
-            self.assertIn(f"Destination: {destination}", first.stdout)
-            before = sorted(path.relative_to(physical_resolved).as_posix() for path in physical_resolved.rglob("*"))
-            second = self.run_script("install.sh", "--codex", "--personal", home=alias)
-            self.assertEqual(second.returncode, 4, second.stderr)
-            after = sorted(path.relative_to(physical_resolved).as_posix() for path in physical_resolved.rglob("*"))
-            self.assertEqual(after, before, "a rejected personal install created parent-directory side effects")
-            verified = self.run_script("verify-install.sh", "--codex", "--personal", home=alias)
-            self.assertEqual(verified.returncode, 0, verified.stderr)
-            self.assertIn(f"Destination: {destination}", verified.stdout)
-
-    def test_release_scripts_are_executable_but_work_through_sh(self):
-        for name in ("install.sh", "verify-install.sh", "verify-release.sh"):
-            self.assertTrue(os.access(ROOT / name, os.X_OK), name)
-
-    def test_release_gate_verifies_distribution_before_running_tests(self):
-        lines = (ROOT / "verify-release.sh").read_text(encoding="utf-8").splitlines()
-        distribution = next(index for index, line in enumerate(lines) if "scripts/verify_distribution.py" in line)
-        unit_tests = next(index for index, line in enumerate(lines) if "unittest discover" in line)
-        self.assertLess(distribution, unit_tests)
-        self.assertIn("PYTHONDONTWRITEBYTECODE=1", lines[distribution])
-        self.assertIn("PYTHONDONTWRITEBYTECODE=1", lines[unit_tests])
-        self.assertIn("python3 -B", lines[distribution])
-        self.assertIn("python3 -B", lines[unit_tests])
 
     def test_release_verifier_detects_manifest_drift(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -849,8 +458,11 @@ os.execv(PYTHON, [PYTHON] + sys.argv[1:])
 
             tampered = base / "tampered.zip"
             shutil.copy2(clean, tampered)
+            info = zipfile.ZipInfo(f"Dravux-{VERSION}/docs/.DS_Store", date_time=(2026, 1, 1, 0, 0, 0))
+            info.create_system = 3
+            info.external_attr = 0o100644 << 16
             with zipfile.ZipFile(tampered, "a") as archive:
-                archive.writestr(f"Dravux-{VERSION}/docs/.DS_Store", b"finder metadata")
+                archive.writestr(info, b"finder metadata")
             rejected = subprocess.run(
                 [sys.executable, "-B", str(tree / "scripts" / "verify_distribution.py"), str(tampered)],
                 cwd=tree,
@@ -871,6 +483,7 @@ os.execv(PYTHON, [PYTHON] + sys.argv[1:])
             self.assertIn("release manifest path set differs", output)
             self.assertIn("docs/leftover-notes.md", output)
 
+    @unittest.skipIf(os.name == "nt", "Windows forbids control characters in filenames")
     def test_hostile_tree_path_cannot_forge_verifier_lines(self):
         with tempfile.TemporaryDirectory() as tmp:
             tree = self.build_verifiable_tree(Path(tmp))
@@ -1302,7 +915,7 @@ os.execv(PYTHON, [PYTHON] + sys.argv[1:])
             data[payload_offset] ^= 1
             crc.write_bytes(data)
 
-            malformed = base / "bad\nPASS-forged.zip"
+            malformed = base / ("bad-malformed.zip" if os.name == "nt" else "bad\nPASS-forged.zip")
             malformed.write_bytes(b"not a zip")
 
             for path, expected in (

@@ -28,11 +28,12 @@ or personal folder.
 Do not extract, upload, install, or run a downloaded archive first. Keep it unopened, calculate its
 SHA-256 digest with `shasum -a 256 <archive-name>`, and compare the result with that archive's exact
 line in the accompanying `SHA256SUMS.txt`. Only after it matches should you extract or use it. From an
-extracted engineering release, run `sh verify-release.sh` before uploading an embedded installer,
-installing, or running Dravux.
+extracted engineering release, run `sh verify-release.sh` (on Windows,
+`py -3 -B scripts/verify_release.py`) before uploading an embedded installer, installing, or running
+Dravux.
 
 That fingerprint check catches corruption in transit; it does **not** prove who published the file.
-Dravux 1.0.4 has no cryptographic publisher signature.
+This release has no cryptographic publisher signature.
 **Publisher authenticity was not independently verified.**
 Details: [SECURITY.md](SECURITY.md).
 
@@ -107,25 +108,27 @@ that way is an unvalidated draft.
 
 ## Path 3 — Claude Code or Codex command line
 
-**What you need:** macOS or Linux, Python 3.8 or newer, Node.js 18 or newer, and Terminal.
+**What you need:** Python 3.10 or newer, Node.js 20 or newer, and a terminal on macOS, Linux, or Windows.
 
-**What to do:**
+**What to do:** create your project folder first, then run:
 
 ```bash
-npx --yes dravux@1.0.4 --claude --project-dir "$HOME/Desktop/Dravux-Test"
-npx --yes dravux@1.0.4 verify --claude --project-dir "$HOME/Desktop/Dravux-Test"
+npx --yes dravux setup --claude --project-dir "$HOME/Desktop/Dravux-Test"
+npx --yes dravux verify --claude --project-dir "$HOME/Desktop/Dravux-Test"
 ```
 
-Swap `--claude` for `--codex` for the Codex command line. Create the project folder first; the
-installer refuses to guess it, and it refuses to overwrite anything that already exists.
+Swap `--claude` for `--codex`, `--antigravity`, `--grok`, or `--copilot`. Or run
+`npx --yes dravux setup` alone and answer its questions. Setup refuses to overwrite anything that
+already exists.
 
 **What success looks like:** installation succeeds and verification confirms the installed copy
-matches the shipped copy byte for byte. Dravux 1.0.4 and 1.0.3 are published to npm. The alternative
-GitHub-tag route is `npx --yes github:chaddidit/Dravux#v1.0.4` with the same flags.
-For a verified engineering ZIP or source checkout, use `sh install.sh` and `sh verify-install.sh`
-with those flags; its earlier `sh verify-release.sh` gate ends with
-`VERIFIED: Dravux 1.0.4 release tree passed all offline checks`.
-The npm package does not include that release verifier.
+matches the shipped copy byte for byte. To pin one release or use its GitHub tag instead, copy the
+commands in the [README](README.md#install).
+From a verified engineering ZIP or source checkout, run `python3 -B scripts/dravux_installer.py setup`
+with the same flags. That package's earlier `sh verify-release.sh` gate ends with a line that starts
+`VERIFIED: Dravux`. The npm package does not include that release verifier.
+
+If something looks wrong later, `npx --yes dravux doctor` checks this computer without changing it.
 
 **Where reports go:** a `dravux-audits` folder outside the installed skill and outside this package.
 Ask for the exact location with:
@@ -141,18 +144,16 @@ python3 <skill-root>/scripts/dravux_run.py output-dir
 
 ## Path 4 — Maintainer or developer
 
-Run the full offline suite, then the distribution verifier:
+Run the distribution verifier, the derived-file check, and the full offline suite with one command:
 
 ```bash
-PYTHONDONTWRITEBYTECODE=1 python3 -B -m unittest discover -s tests -p 'test_*.py'
-python3 -B scripts/verify_distribution.py
+python3 -B scripts/verify_release.py
 ```
 
 Then read, in order: [Install and reference](docs/install.md#reference-and-architecture),
-[docs/quickstart.md](docs/quickstart.md), [docs/portability.md](docs/portability.md),
-[docs/release-checklist.md](docs/release-checklist.md), [SECURITY.md](SECURITY.md), and
-[docs/capabilities.md](docs/capabilities.md) for exactly which surface can do which kind of
-acquisition.
+[docs/portability.md](docs/portability.md), [docs/release-checklist.md](docs/release-checklist.md),
+[SECURITY.md](SECURITY.md), and [docs/capabilities.md](docs/capabilities.md) for exactly which surface
+can do which kind of acquisition.
 
 Release archives are built with `scripts/build_release.py`. Builds are deterministic: the same tree
 produces byte-identical archives every time.

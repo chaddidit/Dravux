@@ -13,9 +13,19 @@ import urllib.parse
 from pathlib import Path
 from typing import Any, Collection, Dict, List
 
+# The skill tree must stay exactly as the release manifest recorded it: never leave bytecode in it.
+sys.dont_write_bytecode = True
+
+from dravux_versions import (  # noqa: E402
+    MANUAL_CHECK_LABELS,
+    MANUAL_CHECK_MINIMUMS,
+    REPORT_CONTRACT_VERSION,
+    is_manual_check_id,
+)
+
 
 AUTOMATED_RESULTS = {"PASS", "FAIL", "ERROR"}
-CONTRACT_VERSION = "0.2.0"
+CONTRACT_VERSION = REPORT_CONTRACT_VERSION
 FINAL_STATUSES = {"VERIFIED PASS", "VERIFIED FAIL", "INCOMPLETE", "NOT APPLICABLE"}
 INPUT_TYPES = {
     "WEBSITE",
@@ -51,12 +61,19 @@ MAX_JSON_STRING_CHARACTERS = 256 * 1024
 MAX_JSON_NUMBER_CHARACTERS = 128
 MAX_JSON_STRUCTURAL_TOKENS = 300_000
 
-# references/manual-checks.md names manual-check categories in prose only; it defines
-# no machine-readable baseline token set. The two shipped VERIFIED PASS fixtures declare
-# disjoint tokens ({"keyboard", "screen-reader"} for source code, {"content-purpose"} for
-# markdown), so no non-empty token baseline holds for both. The baseline is therefore a
-# minimum count of declared manual checks: automation alone can never earn VERIFIED PASS.
+# MANUAL_CHECK_MINIMUMS names the checks each input type needs. This floor also covers input types
+# without a named set (GITHUB_ARTIFACT) and reports that waive every named check: automation alone
+# can never earn VERIFIED PASS.
 MINIMUM_BASELINE_MANUAL_CHECKS = 1
+
+# scope.conformance_target -> the WCAG levels that may be filed as NORMATIVE failures.
+CONFORMANCE_TARGETS = {
+    "WCAG22-A": frozenset({"A"}),
+    "WCAG22-AA": frozenset({"A", "AA"}),
+    "WCAG22-AAA": frozenset({"A", "AA", "AAA"}),
+}
+DEFAULT_CONFORMANCE_TARGET = "WCAG22-AA"
+WCAG_LEVELS = {"A", "AA", "AAA"}
 
 REPORT_REQUIRED = {
     "contract_version",
@@ -91,11 +108,16 @@ FINDING_REQUIRED = {
 
 REPORT_ALLOWED = REPORT_REQUIRED | {"$schema"}
 TARGET_KEYS = {"name", "state", "location", "input_type"}
-SCOPE_KEYS = {"included", "excluded", "required_manual_checks", "manual_checks_completed", "applicability_reason"}
-STANDARD_KEYS = {"name", "version", "success_criterion", "url"}
+SCOPE_REQUIRED = {"included", "excluded", "required_manual_checks", "manual_checks_completed", "applicability_reason"}
+SCOPE_KEYS = SCOPE_REQUIRED | {"conformance_target"}
+STANDARD_REQUIRED = {"name", "version", "success_criterion", "url"}
+STANDARD_KEYS = STANDARD_REQUIRED | {"level"}
 SOURCE_KEYS = {"title", "url"}
 EVIDENCE_REQUIRED = {"type", "description", "locator"}
-EVIDENCE_ALLOWED = EVIDENCE_REQUIRED | {"manual_check_id"}
+MANUAL_OBSERVATION_METADATA = {"tester", "environment", "viewport", "result"}
+MANUAL_OBSERVATION_RESULTS = {"PASS", "FAIL", "INCONCLUSIVE"}
+MANUAL_OBSERVATION_KEYS = {"manual_check_id"} | MANUAL_OBSERVATION_METADATA
+EVIDENCE_ALLOWED = EVIDENCE_REQUIRED | MANUAL_OBSERVATION_KEYS
 ERROR_KEYS = {"code", "message", "stage"}
 RUN_KEYS = {"started_at", "completed_at", "tooling", "environment"}
 
@@ -105,28 +127,107 @@ DATE_TIME_PATTERN = re.compile(
     r"^(?P<base>[0-9]{4}-[0-9]{2}-[0-9]{2}[Tt][0-9]{2}:[0-9]{2}:[0-9]{2})"
     r"(?:\.(?P<fraction>[0-9]+))?(?P<zone>[Zz]|[+-](?:[01][0-9]|2[0-3]):[0-5][0-9])$"
 )
+# All 86 active WCAG 2.2 success criteria: official name | W3C anchor | level | version introduced.
+_WCAG_22_TABLE = """
+1.1.1 Non-text Content|non-text-content|A|2.0
+1.2.1 Audio-only and Video-only (Prerecorded)|audio-only-and-video-only-prerecorded|A|2.0
+1.2.2 Captions (Prerecorded)|captions-prerecorded|A|2.0
+1.2.3 Audio Description or Media Alternative (Prerecorded)|audio-description-or-media-alternative-prerecorded|A|2.0
+1.2.4 Captions (Live)|captions-live|AA|2.0
+1.2.5 Audio Description (Prerecorded)|audio-description-prerecorded|AA|2.0
+1.2.6 Sign Language (Prerecorded)|sign-language-prerecorded|AAA|2.0
+1.2.7 Extended Audio Description (Prerecorded)|extended-audio-description-prerecorded|AAA|2.0
+1.2.8 Media Alternative (Prerecorded)|media-alternative-prerecorded|AAA|2.0
+1.2.9 Audio-only (Live)|audio-only-live|AAA|2.0
+1.3.1 Info and Relationships|info-and-relationships|A|2.0
+1.3.2 Meaningful Sequence|meaningful-sequence|A|2.0
+1.3.3 Sensory Characteristics|sensory-characteristics|A|2.0
+1.3.4 Orientation|orientation|AA|2.1
+1.3.5 Identify Input Purpose|identify-input-purpose|AA|2.1
+1.3.6 Identify Purpose|identify-purpose|AAA|2.1
+1.4.1 Use of Color|use-of-color|A|2.0
+1.4.2 Audio Control|audio-control|A|2.0
+1.4.3 Contrast (Minimum)|contrast-minimum|AA|2.0
+1.4.4 Resize Text|resize-text|AA|2.0
+1.4.5 Images of Text|images-of-text|AA|2.0
+1.4.6 Contrast (Enhanced)|contrast-enhanced|AAA|2.0
+1.4.7 Low or No Background Audio|low-or-no-background-audio|AAA|2.0
+1.4.8 Visual Presentation|visual-presentation|AAA|2.0
+1.4.9 Images of Text (No Exception)|images-of-text-no-exception|AAA|2.0
+1.4.10 Reflow|reflow|AA|2.1
+1.4.11 Non-text Contrast|non-text-contrast|AA|2.1
+1.4.12 Text Spacing|text-spacing|AA|2.1
+1.4.13 Content on Hover or Focus|content-on-hover-or-focus|AA|2.1
+2.1.1 Keyboard|keyboard|A|2.0
+2.1.2 No Keyboard Trap|no-keyboard-trap|A|2.0
+2.1.3 Keyboard (No Exception)|keyboard-no-exception|AAA|2.0
+2.1.4 Character Key Shortcuts|character-key-shortcuts|A|2.1
+2.2.1 Timing Adjustable|timing-adjustable|A|2.0
+2.2.2 Pause, Stop, Hide|pause-stop-hide|A|2.0
+2.2.3 No Timing|no-timing|AAA|2.0
+2.2.4 Interruptions|interruptions|AAA|2.0
+2.2.5 Re-authenticating|re-authenticating|AAA|2.0
+2.2.6 Timeouts|timeouts|AAA|2.1
+2.3.1 Three Flashes or Below Threshold|three-flashes-or-below-threshold|A|2.0
+2.3.2 Three Flashes|three-flashes|AAA|2.0
+2.3.3 Animation from Interactions|animation-from-interactions|AAA|2.1
+2.4.1 Bypass Blocks|bypass-blocks|A|2.0
+2.4.2 Page Titled|page-titled|A|2.0
+2.4.3 Focus Order|focus-order|A|2.0
+2.4.4 Link Purpose (In Context)|link-purpose-in-context|A|2.0
+2.4.5 Multiple Ways|multiple-ways|AA|2.0
+2.4.6 Headings and Labels|headings-and-labels|AA|2.0
+2.4.7 Focus Visible|focus-visible|AA|2.0
+2.4.8 Location|location|AAA|2.0
+2.4.9 Link Purpose (Link Only)|link-purpose-link-only|AAA|2.0
+2.4.10 Section Headings|section-headings|AAA|2.0
+2.4.11 Focus Not Obscured (Minimum)|focus-not-obscured-minimum|AA|2.2
+2.4.12 Focus Not Obscured (Enhanced)|focus-not-obscured-enhanced|AAA|2.2
+2.4.13 Focus Appearance|focus-appearance|AAA|2.2
+2.5.1 Pointer Gestures|pointer-gestures|A|2.1
+2.5.2 Pointer Cancellation|pointer-cancellation|A|2.1
+2.5.3 Label in Name|label-in-name|A|2.1
+2.5.4 Motion Actuation|motion-actuation|A|2.1
+2.5.5 Target Size (Enhanced)|target-size-enhanced|AAA|2.1
+2.5.6 Concurrent Input Mechanisms|concurrent-input-mechanisms|AAA|2.1
+2.5.7 Dragging Movements|dragging-movements|AA|2.2
+2.5.8 Target Size (Minimum)|target-size-minimum|AA|2.2
+3.1.1 Language of Page|language-of-page|A|2.0
+3.1.2 Language of Parts|language-of-parts|AA|2.0
+3.1.3 Unusual Words|unusual-words|AAA|2.0
+3.1.4 Abbreviations|abbreviations|AAA|2.0
+3.1.5 Reading Level|reading-level|AAA|2.0
+3.1.6 Pronunciation|pronunciation|AAA|2.0
+3.2.1 On Focus|on-focus|A|2.0
+3.2.2 On Input|on-input|A|2.0
+3.2.3 Consistent Navigation|consistent-navigation|AA|2.0
+3.2.4 Consistent Identification|consistent-identification|AA|2.0
+3.2.5 Change on Request|change-on-request|AAA|2.0
+3.2.6 Consistent Help|consistent-help|A|2.2
+3.3.1 Error Identification|error-identification|A|2.0
+3.3.2 Labels or Instructions|labels-or-instructions|A|2.0
+3.3.3 Error Suggestion|error-suggestion|AA|2.0
+3.3.4 Error Prevention (Legal, Financial, Data)|error-prevention-legal-financial-data|AA|2.0
+3.3.5 Help|help|AAA|2.0
+3.3.6 Error Prevention (All)|error-prevention-all|AAA|2.0
+3.3.7 Redundant Entry|redundant-entry|A|2.2
+3.3.8 Accessible Authentication (Minimum)|accessible-authentication-minimum|AA|2.2
+3.3.9 Accessible Authentication (Enhanced)|accessible-authentication-enhanced|AAA|2.2
+4.1.2 Name, Role, Value|name-role-value|A|2.0
+4.1.3 Status Messages|status-messages|AA|2.1
+"""
 SUPPORTED_WCAG_22_CRITERIA = {
-    "1.1.1 Non-text Content": "non-text-content",
-    "1.2.2 Captions (Prerecorded)": "captions-prerecorded",
-    "1.3.1 Info and Relationships": "info-and-relationships",
-    "1.4.1 Use of Color": "use-of-color",
-    "1.4.3 Contrast (Minimum)": "contrast-minimum",
-    "1.4.10 Reflow": "reflow",
-    "1.4.11 Non-text Contrast": "non-text-contrast",
-    "1.4.13 Content on Hover or Focus": "content-on-hover-or-focus",
-    "2.1.1 Keyboard": "keyboard",
-    "2.1.2 No Keyboard Trap": "no-keyboard-trap",
-    "2.4.3 Focus Order": "focus-order",
-    "2.4.7 Focus Visible": "focus-visible",
-    "2.4.11 Focus Not Obscured (Minimum)": "focus-not-obscured-minimum",
-    "2.5.8 Target Size (Minimum)": "target-size-minimum",
-    "3.1.1 Language of Page": "language-of-page",
-    "3.2.1 On Focus": "on-focus",
-    "3.2.2 On Input": "on-input",
-    "3.3.1 Error Identification": "error-identification",
-    "3.3.2 Labels or Instructions": "labels-or-instructions",
-    "4.1.2 Name, Role, Value": "name-role-value",
+    name: {"fragment": fragment, "level": level, "version_added": version_added}
+    for name, fragment, level, version_added in (line.split("|") for line in _WCAG_22_TABLE.split("\n") if line)
 }
+_LEVEL_BY_NUMBER = {name.split(" ", 1)[0]: entry["level"] for name, entry in SUPPORTED_WCAG_22_CRITERIA.items()}
+_CITED_NUMBER = re.compile(
+    r"(?:WCAG ?(?:2\.[0-2] )?)?(?:SC |Success Criterion )?([1-4]\.[1-5]\.[0-9]{1,2})(?!\.?[0-9])", re.IGNORECASE
+)
+OBSOLETE_PARSING_DIAGNOSTIC = (
+    "4.1.1 Parsing is obsolete and was removed in WCAG 2.2; report duplicate-ID or broken-ARIA failures "
+    "under 1.3.1 Info and Relationships or 4.1.2 Name, Role, Value"
+)
 WCAG_NAME = "Web Content Accessibility Guidelines"
 WCAG_VERSION = "2.2"
 URL_HOST_PATTERN = re.compile(r"^[A-Za-z0-9.-]+$")
@@ -273,6 +374,21 @@ def _is_nonempty_string(value: Any) -> bool:
     return not _SURROGATE_PATTERN.search(value) and not any(ord(ch) in _FORBIDDEN_CODEPOINTS for ch in value)
 
 
+def _validate_session_id(value: Any, label: str, errors: List[str]) -> None:
+    """Refuse every space, control, format, and blank character, wherever it sits in the ID."""
+    if isinstance(value, str) and any(
+        unicodedata.category(ch)[0] in "ZC" or ord(ch) in _BLANK_CODEPOINTS for ch in value
+    ):
+        errors.append(f"{label} must not contain a space or an invisible character")
+
+
+def _session_key(value: Any) -> Any:
+    """What two session IDs are compared by: compatibility forms folded, hidden characters and marks dropped."""
+    if not isinstance(value, str):
+        return value
+    return "".join(ch for ch in unicodedata.normalize("NFKC", value) if _is_visible(ch))
+
+
 def _is_string_member(value: Any, allowed: Collection[str]) -> bool:
     return isinstance(value, str) and value in allowed
 
@@ -317,11 +433,72 @@ def _validate_evidence(value: Any, label: str, errors: List[str], minimum: int =
         if item.get("type") == "MANUAL_OBSERVATION":
             if not _is_nonempty_string(item.get("manual_check_id")):
                 errors.append(f"{item_label}.manual_check_id is required for MANUAL_OBSERVATION evidence")
-        elif "manual_check_id" in item:
-            errors.append(f"{item_label}.manual_check_id is allowed only for MANUAL_OBSERVATION evidence")
+            for key in ("tester", "environment", "viewport"):
+                if key in item and not _is_nonempty_string(item[key]):
+                    errors.append(f"{item_label}.{key} must be a non-empty string when present")
+            if "result" in item and not _is_string_member(item["result"], MANUAL_OBSERVATION_RESULTS):
+                errors.append(f"{item_label}.result must be PASS, FAIL, or INCONCLUSIVE when present")
+        else:
+            for key in sorted(MANUAL_OBSERVATION_KEYS & set(item)):
+                errors.append(f"{item_label}.{key} is allowed only for MANUAL_OBSERVATION evidence")
 
 
-def _validate_finding(finding: Any, index: int, errors: List[str]) -> None:
+def _validate_manual_check_ids(value: Any, label: str, errors: List[str]) -> None:
+    """Free-text check names once let any invented label satisfy the manual gate; only known IDs count."""
+    unknown = sorted(item for item in _string_set(value) if not is_manual_check_id(item))
+    if unknown:
+        errors.append(
+            f"{label} contains unknown manual check IDs: {', '.join(_quoted(item) for item in unknown)}; "
+            "use a canonical ID from references/manual-checks.md or custom:<slug>"
+        )
+
+
+def waived_manual_checks(scope: Any) -> set:
+    """Canonical checks that scope.excluded waives as '<check-id>: <reason>'. A bare ID waives nothing."""
+    waived = set()
+    for entry in _string_set(scope.get("excluded")) if isinstance(scope, dict) else set():
+        check, _, reason = entry.partition(": ")
+        if check in MANUAL_CHECK_LABELS and _is_nonempty_string(reason):
+            waived.add(check)
+    return waived
+
+
+def _cited_number(standard: Any) -> str:
+    """The WCAG criterion number a standard cites, however its name or criterion is spelled, or ''."""
+    criterion = standard.get("success_criterion") if isinstance(standard, dict) else None
+    if not isinstance(criterion, str):
+        return ""
+    match = _CITED_NUMBER.match(" ".join(re.findall(r"[\w.]+", unicodedata.normalize("NFKC", criterion))))
+    return match.group(1) if match else ""
+
+
+def _validate_wcag_citation(
+    finding: Dict[str, Any], standard: Dict[str, Any], label: str, target: str, errors: List[str]
+) -> None:
+    """A WCAG 2.2 citation must name a real criterion, its anchor, and its level."""
+    criterion = standard.get("success_criterion")
+    supported = _is_string_member(criterion, SUPPORTED_WCAG_22_CRITERIA)
+    if not supported:
+        errors.append(f"{label}.standard.success_criterion must use a supported WCAG 2.2 criterion")
+    url = standard.get("url")
+    if _is_nonempty_string(url):
+        if not _is_wcag_22_criterion_url(url):
+            errors.append(f"{label}.standard.url must be a W3C WCAG 2.2 criterion URL")
+        elif supported and urllib.parse.urlparse(url).fragment != SUPPORTED_WCAG_22_CRITERIA[criterion]["fragment"]:
+            errors.append(f"{label}.standard.url fragment must match the declared WCAG criterion")
+    if not supported:
+        return
+    level = SUPPORTED_WCAG_22_CRITERIA[criterion]["level"]
+    if standard.get("level") != level:
+        errors.append(f"{label}.standard.level must be {level} for {criterion}")
+    if finding.get("classification") == "NORMATIVE" and level not in CONFORMANCE_TARGETS[target]:
+        errors.append(
+            f"{label}.classification must be ADVISORY: {criterion} is Level {level}, "
+            f"above scope.conformance_target {target}"
+        )
+
+
+def _validate_finding(finding: Any, index: int, target: str, errors: List[str]) -> None:
     label = f"findings[{index}]"
     _require_keys(finding, FINDING_REQUIRED, label, errors)
     _reject_unknown(finding, FINDING_REQUIRED, label, errors)
@@ -349,32 +526,26 @@ def _validate_finding(finding: Any, index: int, errors: List[str]) -> None:
     if finding.get("classification") == "NORMATIVE" and not isinstance(standard, dict):
         errors.append(f"{label}.standard is required for normative findings")
     if standard is not None:
-        _require_keys(standard, STANDARD_KEYS, f"{label}.standard", errors)
+        _require_keys(standard, STANDARD_REQUIRED, f"{label}.standard", errors)
         _reject_unknown(standard, STANDARD_KEYS, f"{label}.standard", errors)
         if isinstance(standard, dict):
             for key in ("name", "version", "success_criterion", "url"):
                 if not _is_nonempty_string(standard.get(key)):
                     errors.append(f"{label}.standard.{key} must be a non-empty string")
+            if "level" in standard and not _is_string_member(standard["level"], WCAG_LEVELS):
+                errors.append(f"{label}.standard.level must be A, AA, or AAA")
             if _is_nonempty_string(standard.get("url")) and not _is_absolute_url(standard.get("url")):
                 errors.append(f"{label}.standard.url must be an absolute HTTP(S) URL")
-            if finding.get("classification") == "NORMATIVE":
+            normative = finding.get("classification") == "NORMATIVE"
+            if normative:
                 if standard.get("name") != WCAG_NAME:
                     errors.append(f"{label}.standard.name must identify WCAG for normative findings")
                 if standard.get("version") != WCAG_VERSION:
                     errors.append(f"{label}.standard.version must be 2.2 for normative findings")
-                criterion = standard.get("success_criterion")
-                criterion_supported = _is_string_member(criterion, SUPPORTED_WCAG_22_CRITERIA)
-                if not criterion_supported:
-                    errors.append(f"{label}.standard.success_criterion must use a supported WCAG 2.2 criterion")
-                standard_url = standard.get("url")
-                if _is_nonempty_string(standard_url):
-                    if not _is_wcag_22_criterion_url(standard_url):
-                        errors.append(f"{label}.standard.url must be a W3C WCAG 2.2 criterion URL")
-                    elif criterion_supported:
-                        expected_fragment = SUPPORTED_WCAG_22_CRITERIA[criterion]
-                        actual_fragment = urllib.parse.urlparse(standard_url).fragment
-                        if actual_fragment != expected_fragment:
-                            errors.append(f"{label}.standard.url fragment must match the declared WCAG criterion")
+            if _cited_number(standard) == "4.1.1":
+                errors.append(f"{label}.standard.success_criterion {OBSOLETE_PARSING_DIAGNOSTIC}")
+            elif normative or (standard.get("name") == WCAG_NAME and standard.get("version") == WCAG_VERSION):
+                _validate_wcag_citation(finding, standard, label, target, errors)
 
     source = finding.get("source")
     _require_keys(source, SOURCE_KEYS, f"{label}.source", errors)
@@ -430,20 +601,21 @@ def validate_report(report: Any) -> List[str]:
             errors.append("target.input_type is invalid")
 
     scope = report.get("scope")
-    _require_keys(
-        scope,
-        {"included", "excluded", "required_manual_checks", "manual_checks_completed", "applicability_reason"},
-        "scope",
-        errors,
-    )
+    _require_keys(scope, SCOPE_REQUIRED, "scope", errors)
     _reject_unknown(scope, SCOPE_KEYS, "scope", errors)
+    conformance_target = DEFAULT_CONFORMANCE_TARGET
     if isinstance(scope, dict):
+        if _is_string_member(scope.get("conformance_target", conformance_target), CONFORMANCE_TARGETS):
+            conformance_target = scope.get("conformance_target", conformance_target)
+        else:
+            errors.append("scope.conformance_target must be one of: " + ", ".join(CONFORMANCE_TARGETS))
         _validate_string_list(scope.get("included"), "scope.included", errors, 1)
         _validate_string_list(scope.get("excluded"), "scope.excluded", errors)
         _validate_string_list(scope.get("required_manual_checks"), "scope.required_manual_checks", errors)
         _validate_string_list(scope.get("manual_checks_completed"), "scope.manual_checks_completed", errors)
         _reject_duplicates(scope.get("required_manual_checks"), "scope.required_manual_checks", errors)
         _reject_duplicates(scope.get("manual_checks_completed"), "scope.manual_checks_completed", errors)
+        _validate_manual_check_ids(scope.get("required_manual_checks"), "scope.required_manual_checks", errors)
         reason = scope.get("applicability_reason")
         if reason is not None and not _is_nonempty_string(reason):
             errors.append("scope.applicability_reason must be null or a non-empty string without control characters")
@@ -469,7 +641,7 @@ def validate_report(report: Any) -> List[str]:
         errors.append("report.findings must be an array")
         findings = []
     for index, finding in enumerate(findings):
-        _validate_finding(finding, index, errors)
+        _validate_finding(finding, index, conformance_target, errors)
 
     ids = [f.get("finding_id") for f in findings if isinstance(f, dict) and _is_nonempty_string(f.get("finding_id"))]
     duplicates = sorted(item for item, count in Counter(ids).items() if count > 1)
@@ -584,9 +756,44 @@ def validate_report(report: Any) -> List[str]:
             errors.append("VERIFIED PASS requires automated PASS")
         if error_items:
             errors.append("VERIFIED PASS cannot contain errors")
-        if findings:
-            errors.append("VERIFIED PASS cannot contain findings; preserve resolved history in a separate before report")
+        if normative:
+            errors.append(
+                "VERIFIED PASS cannot contain normative findings; preserve resolved history in a separate before report"
+            )
+        # Filing a real failure as advice must not buy a pass, whatever the standard is called.
+        for index, finding in enumerate(findings):
+            number = _cited_number(finding.get("standard")) if isinstance(finding, dict) else ""
+            level = _LEVEL_BY_NUMBER.get(number)
+            if level in CONFORMANCE_TARGETS[conformance_target] and finding.get("status") != "VERIFIED":
+                errors.append(
+                    "VERIFIED PASS cannot leave a WCAG failure inside scope.conformance_target unresolved: "
+                    f"findings[{index}] cites {number} (Level {level}), and a failure inside the target must be NORMATIVE"
+                )
+        evidence_log = report.get("evidence_log")
+        if not any(
+            isinstance(item, dict)
+            and _is_string_member(item.get("type"), EVIDENCE_TYPES - {"SCREENSHOT", "MANUAL_OBSERVATION"})
+            for item in (evidence_log if isinstance(evidence_log, list) else [])
+        ):
+            errors.append(
+                "VERIFIED PASS requires evidence_log to hold target evidence other than SCREENSHOT and MANUAL_OBSERVATION"
+            )
+        if any(item.get("result", "PASS") != "PASS" for item in manual_observations):
+            errors.append("VERIFIED PASS cannot rest on a MANUAL_OBSERVATION whose result is not PASS")
+        input_type = target.get("input_type") if isinstance(target, dict) else None
+        if input_type == "SCREENSHOT":
+            errors.append(
+                "SCREENSHOT input cannot end VERIFIED PASS; a picture carries no DOM, keyboard, or "
+                "assistive-technology evidence"
+            )
         if isinstance(scope, dict):
+            minimum = MANUAL_CHECK_MINIMUMS.get(input_type, frozenset()) if isinstance(input_type, str) else frozenset()
+            undeclared = sorted(minimum - required_manual - waived_manual_checks(scope))
+            if undeclared:
+                errors.append(
+                    f"VERIFIED PASS for {input_type} requires these manual checks, or a scope.excluded entry "
+                    "'<check-id>: <reason>' for each one left out: " + ", ".join(undeclared)
+                )
             required = _string_set(scope.get("required_manual_checks"))
             completed = _string_set(scope.get("manual_checks_completed"))
             pending = sorted(required - completed)

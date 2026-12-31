@@ -11,9 +11,11 @@ ROOT = Path(__file__).resolve().parents[1]
 SCRIPTS = ROOT / "plugins" / "dravux" / "skills" / "dravux" / "scripts"
 sys.path.insert(0, str(SCRIPTS))
 
+import dravux_fs  # noqa: E402
 import dravux_run  # noqa: E402
 
 
+@unittest.skipIf(os.name == "nt", "directory-descriptor behavior; test_installer.py covers the Windows adapter")
 class OutputDirectoryHardeningTests(unittest.TestCase):
     def setUp(self):
         temporary = tempfile.TemporaryDirectory()
@@ -204,7 +206,7 @@ class OutputDirectoryHardeningTests(unittest.TestCase):
         guarded = self.workspace / "guarded"
         guarded.mkdir()
         (guarded / "SKILL.md").write_text("# skill\n", encoding="utf-8")
-        descriptor_path = dravux_run._descriptor_path
+        descriptor_path = dravux_fs._descriptor_path
 
         def move_child(descriptor):
             held = descriptor_path(descriptor)
@@ -213,7 +215,7 @@ class OutputDirectoryHardeningTests(unittest.TestCase):
                 self.child.mkdir()
             return descriptor_path(descriptor)
 
-        with mock.patch.object(dravux_run, "_descriptor_path", side_effect=move_child):
+        with mock.patch.object(dravux_fs, "_descriptor_path", side_effect=move_child):
             result = dravux_run.resolve_output_dir(self.workspace, "audit-001")
         self.assert_refused(result)
         self.assertIn("guarded Dravux files", result["message"])
@@ -226,7 +228,7 @@ class OutputDirectoryHardeningTests(unittest.TestCase):
         guarded.mkdir()
         (guarded / "SKILL.md").write_text("# skill\n", encoding="utf-8")
         moved_root = guarded / "moved-root"
-        descriptor_path = dravux_run._descriptor_path
+        descriptor_path = dravux_fs._descriptor_path
 
         def move_root(descriptor):
             if not moved_root.exists():
@@ -236,7 +238,7 @@ class OutputDirectoryHardeningTests(unittest.TestCase):
                 self.root.mkdir()
             return descriptor_path(descriptor)
 
-        with mock.patch.object(dravux_run, "_descriptor_path", side_effect=move_root):
+        with mock.patch.object(dravux_fs, "_descriptor_path", side_effect=move_root):
             result = dravux_run.resolve_output_dir(self.workspace, "audit-001")
         self.assert_refused(result)
         self.assertTrue((moved_root / "audit-001").is_dir())
@@ -257,40 +259,40 @@ class OutputDirectoryHardeningTests(unittest.TestCase):
     def test_missing_kernel_location_refuses_and_removes_new_root_and_child(self):
         for audit_id in (None, "audit-001"):
             with self.subTest(audit_id=audit_id):
-                with mock.patch.object(dravux_run, "_descriptor_path", return_value=None):
+                with mock.patch.object(dravux_fs, "_descriptor_path", return_value=None):
                     result = dravux_run.resolve_output_dir(self.workspace, audit_id)
                 self.assert_refused(result)
                 self.assertIn("kernel", result["message"])
                 self.assertFalse(self.root.exists())
 
     def test_missing_child_kernel_location_refuses_and_cleans_up(self):
-        descriptor_path = dravux_run._descriptor_path
+        descriptor_path = dravux_fs._descriptor_path
 
         def unavailable_child(descriptor):
             held = descriptor_path(descriptor)
             return None if held == self.child else held
 
-        with mock.patch.object(dravux_run, "_descriptor_path", side_effect=unavailable_child):
+        with mock.patch.object(dravux_fs, "_descriptor_path", side_effect=unavailable_child):
             result = dravux_run.resolve_output_dir(self.workspace, "audit-001")
         self.assert_refused(result)
         self.assertIn("kernel", result["message"])
         self.assertFalse(self.root.exists())
 
     def test_new_root_is_removed_when_its_open_fails(self):
-        open_directory = dravux_run._open_stable_directory
+        open_directory = dravux_fs._open_stable_directory
 
         def refuse_root(path, dir_fd=None):
             if str(path) == "dravux-audits":
                 raise PermissionError("refused")
             return open_directory(path, dir_fd)
 
-        with mock.patch.object(dravux_run, "_open_stable_directory", side_effect=refuse_root):
+        with mock.patch.object(dravux_fs, "_open_stable_directory", side_effect=refuse_root):
             result = dravux_run.resolve_output_dir(self.workspace, "audit-001")
         self.assert_refused(result)
         self.assertFalse(self.root.exists())
 
     def test_new_root_replaced_before_open_is_refused_and_preserved(self):
-        open_directory = dravux_run._open_stable_directory
+        open_directory = dravux_fs._open_stable_directory
 
         def replace_root(path, dir_fd=None):
             if str(path) == "dravux-audits":
@@ -298,7 +300,7 @@ class OutputDirectoryHardeningTests(unittest.TestCase):
                 self.root.mkdir()
             return open_directory(path, dir_fd)
 
-        with mock.patch.object(dravux_run, "_open_stable_directory", side_effect=replace_root):
+        with mock.patch.object(dravux_fs, "_open_stable_directory", side_effect=replace_root):
             result = dravux_run.resolve_output_dir(self.workspace, None)
         self.assert_refused(result)
         self.assertEqual(list(self.root.iterdir()), [])
@@ -307,7 +309,7 @@ class OutputDirectoryHardeningTests(unittest.TestCase):
 
     def test_preexisting_root_survives_refusal(self):
         self.root.mkdir()
-        with mock.patch.object(dravux_run, "_descriptor_path", return_value=None):
+        with mock.patch.object(dravux_fs, "_descriptor_path", return_value=None):
             result = dravux_run.resolve_output_dir(self.workspace, "audit-001")
         self.assert_refused(result)
         self.assertEqual(list(self.root.iterdir()), [])
@@ -318,7 +320,7 @@ class OutputDirectoryHardeningTests(unittest.TestCase):
             self.root.mkdir()
             return None, "Refused. Nothing was created."
 
-        with mock.patch.object(dravux_run, "_check_output_target", side_effect=replace_root):
+        with mock.patch.object(dravux_fs, "_check_output_target", side_effect=replace_root):
             result = dravux_run.resolve_output_dir(self.workspace, None)
         self.assert_refused(result)
         self.assertTrue(self.root.is_dir())
@@ -330,7 +332,7 @@ class OutputDirectoryHardeningTests(unittest.TestCase):
             (self.root / "other-writer.txt").write_text("keep", encoding="utf-8")
             return None, "Refused. Nothing was created."
 
-        with mock.patch.object(dravux_run, "_check_output_target", side_effect=add_file):
+        with mock.patch.object(dravux_fs, "_check_output_target", side_effect=add_file):
             result = dravux_run.resolve_output_dir(self.workspace, None)
         self.assert_refused(result)
         self.assertEqual((self.root / "other-writer.txt").read_text(encoding="utf-8"), "keep")
@@ -362,7 +364,7 @@ class OutputDirectoryHardeningTests(unittest.TestCase):
             return current
 
         self.patch_os_function("stat", swap_after_stat)
-        with mock.patch.object(dravux_run, "_descriptor_path", side_effect=unavailable_location):
+        with mock.patch.object(dravux_fs, "_descriptor_path", side_effect=unavailable_location):
             result = dravux_run.resolve_output_dir(base)
         self.assert_refused(result)
         self.assertTrue(swapped)
@@ -391,9 +393,6 @@ class OutputDirectoryHardeningTests(unittest.TestCase):
             dravux_run._print_output_dir(result, False)
         self.assertEqual(stderr.getvalue().splitlines(), [result["message"]])
         self.assertEqual([p.name for p in guarded.iterdir()], ["SKILL.md"])
-
-    def test_package_version_is_1_0_3(self):
-        self.assertEqual(dravux_run.PACKAGE_VERSION, "1.0.4")
 
 
 if __name__ == "__main__":

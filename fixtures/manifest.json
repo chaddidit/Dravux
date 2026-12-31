@@ -19,6 +19,7 @@
     "invalid-uri",
     "duplicate-manual-checks",
     "unsupported-contract-version",
+    "legacy-contract-version",
     "duplicate-json-keys",
     "empty-manual-checks"
   ],
@@ -46,6 +47,7 @@
     {"path": "hostile/invalid-uri.invalid.json", "contract_valid": false},
     {"path": "hostile/duplicate-manual-checks.invalid.json", "contract_valid": false},
     {"path": "hostile/unsupported-contract-version.invalid.json", "contract_valid": false},
+    {"path": "hostile/legacy-0.2.0.invalid.json", "contract_valid": false},
     {"path": "hostile/duplicate-json-keys.invalid.json", "contract_valid": false},
     {"path": "hostile/empty-manual-checks.invalid.json", "contract_valid": false}
   ],

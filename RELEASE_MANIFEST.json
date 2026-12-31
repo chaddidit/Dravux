@@ -1,5 +1,5 @@
 {
-  "archive_root": "Dravux-1.0.4",
+  "archive_root": "Dravux-2.0.0",
   "files": [
     {
       "mode": "0644",
@@ -10,7 +10,7 @@
     {
       "mode": "0644",
       "path": ".claude-plugin/marketplace.json",
-      "sha256": "f67bdb2d2bf48c012898083f9c978ac18dc6dd1b4b71212c54f21441713aaad9",
+      "sha256": "364a8f7229950962ef4521a915124b17188d0f859d0b3b9b730f948af9e99664",
       "size": 434
     },
     {
@@ -22,8 +22,8 @@
     {
       "mode": "0644",
       "path": ".github/ISSUE_TEMPLATE/bug.yml",
-      "sha256": "2ff51eb669d9343d17b58a914689ace25c1e9d7f3dc6aa093ff305faa2b33607",
-      "size": 974
+      "sha256": "94c69a57c9ab684dab04fbe6e7a967745449ef31dd0c6cefa2aa04ec86d0ee78",
+      "size": 1099
     },
     {
       "mode": "0644",
@@ -45,39 +45,51 @@
     },
     {
       "mode": "0644",
+      "path": ".github/dependabot.yml",
+      "sha256": "513b8eaae0e0ae8ca59aa88ed13067fb393a1a9136914cf1c37d77a11a687e5e",
+      "size": 166
+    },
+    {
+      "mode": "0644",
       "path": ".github/workflows/ci.yml",
-      "sha256": "82b81649d0c4fd54d30c508a7b93b8720852d00a33cc321f5ef53eb51bff3a17",
-      "size": 1724
+      "sha256": "03f6c3a6da6257358705c14405316bb1d9b31645e29b84d2190d8b18bff0eae3",
+      "size": 2072
+    },
+    {
+      "mode": "0644",
+      "path": ".github/workflows/publish-npm.yml",
+      "sha256": "83c7fcb78455f5dc18d5521d9c60510e8dcbb58d455a3b7332b219bdbb590976",
+      "size": 1666
     },
     {
       "mode": "0644",
       "path": ".gitignore",
-      "sha256": "75967264a3353a49a7d164b519f61bfea08e9678e25b96e87b982dcfc9916c29",
-      "size": 353
+      "sha256": "1e4c6696e2f5c28c6da47273e49064fe6528467db7bdafa50d7be5e562e8200b",
+      "size": 362
     },
     {
       "mode": "0644",
       "path": "CHANGELOG.md",
-      "sha256": "3946c3a1e4d13126a3d115084147efc6fb52e56eee4c1cd9dc21703e6d136b61",
-      "size": 17308
+      "sha256": "319351338906e29883e57b5f71972d446920ab5127ee062133ac611cd814dd30",
+      "size": 21194
     },
     {
       "mode": "0644",
       "path": "INSTALLERS/Claude-Chat-Cowork/README.md",
-      "sha256": "fee59f15c236ce968dce4b2a7cd2fc1a13c6864cadd71153321f698ad1cf0fb5",
+      "sha256": "3df763b64110c1edd0f5d9b66bb8e484f6e7f50d2079f5ffcbb55736532dc2c6",
       "size": 3568
     },
     {
       "mode": "0644",
       "path": "INSTALLERS/Codex-ChatGPT/README.md",
-      "sha256": "1a930f5f8e4c05350efa7a30d99f98b9d63c8408f9afdc2fa665bdd87f008f27",
-      "size": 3497
+      "sha256": "f6eba9157f1f4d0871727fa850c4374123b9fba4e2fdec40303cb7e92bff3878",
+      "size": 3477
     },
     {
       "mode": "0644",
       "path": "INSTALLERS/README.md",
-      "sha256": "c55802281af227f24454b5a9b7a9e884205a496e5cc960c583c180f5267b6433",
-      "size": 2931
+      "sha256": "3d9bd3d183686eb101f5429671076a26d406521e72f4f1c0dd2d29265ee45dbb",
+      "size": 2911
     },
     {
       "mode": "0644",
@@ -88,20 +100,20 @@
     {
       "mode": "0644",
       "path": "README.md",
-      "sha256": "c2de2c4a9a62b3f49765031815bcd04cb13103fe22e20c249b0ac6debdbb1a44",
-      "size": 5193
+      "sha256": "7a69d0d5eae9d30190c5ca0f608d2b7f652efbcddde43d539255e45698d41c03",
+      "size": 5596
     },
     {
       "mode": "0644",
       "path": "SECURITY.md",
-      "sha256": "a3c1c8e5a40bdd1b4d0721dba5efb7922ba6ecf315d1ea290c6b14cc60cd42d3",
-      "size": 6752
+      "sha256": "92696cf9797d0ac54087a4ae2463e9f8bb8df6b2cd7c405cf9f7cfd0b8b5d9ff",
+      "size": 8209
     },
     {
       "mode": "0644",
       "path": "START_HERE.md",
-      "sha256": "90cd0059a16372c5497c355dedbd45db51233e7c171b68097145aed202701835",
-      "size": 8495
+      "sha256": "8ef36d3eeb953cdb061f32ddb6ef3bff9d9256c52f646c3a37d01afcdb151844",
+      "size": 8574
     },
     {
       "mode": "0644",
@@ -112,26 +124,8 @@
     {
       "mode": "0644",
       "path": "VERSION",
-      "sha256": "d1b77b88f4b9f675a900e4143ac768a21218623cfe1703ca43162388c3271bd6",
+      "sha256": "c28fcca53637bc88e124af1725df13cb98c69dedefd62fb3cdbe1cdb6b760624",
       "size": 6
-    },
-    {
-      "mode": "0644",
-      "path": "adapters/chatgpt/README.md",
-      "sha256": "1c708bae55c6a6891824015c7cc02d45c1cfc3fbcc058b1b740dc5056758eb8a",
-      "size": 1806
-    },
-    {
-      "mode": "0644",
-      "path": "adapters/claude/README.md",
-      "sha256": "a5556465d2533db8e8c97f3260705e8a5a1331be8d040d91f50a0ccd04641bae",
-      "size": 4065
-    },
-    {
-      "mode": "0644",
-      "path": "adapters/codex/README.md",
-      "sha256": "38126ed84cdab305f549b2a681e7fab113dc3f07e3cf3660bde84b78e8e8146e",
-      "size": 2822
     },
     {
       "mode": "0644",
@@ -148,14 +142,8 @@
     {
       "mode": "0755",
       "path": "bin/dravux.js",
-      "sha256": "ac037868bf7f073d14362fb2f2af4ccb47a8750a02af2d8ae5073865da05fb0b",
-      "size": 1102
-    },
-    {
-      "mode": "0644",
-      "path": "config/local-paths.example.json",
-      "sha256": "838970f5a76e7f6e5b2b31e900c707a48856c9c1fe2323f8466d247ed69b8a6e",
-      "size": 171
+      "sha256": "8330bd17ccf064555f4533bd60eefe3d4d1187acb617aa3df5430746b8492a37",
+      "size": 3359
     },
     {
       "mode": "0644",
@@ -196,14 +184,14 @@
     {
       "mode": "0644",
       "path": "demos/github/expected/broken-report.json",
-      "sha256": "e01688998084873f2061ee1bf8b85d6848fc4626f8933e5bc06b393467d82051",
-      "size": 8950
+      "sha256": "8f4aa34c82dcd1b2f33bed25d688de0fa6185122447d5d715df65dc3ba9517f0",
+      "size": 9141
     },
     {
       "mode": "0644",
       "path": "demos/github/expected/repaired-report.json",
-      "sha256": "3ed8ce644ab16bc229c5da700f4607c2b97fff646469c36d74dfc8a9f49d81d2",
-      "size": 1355
+      "sha256": "7f74d01cd1594dda415a6ed5a3b8fe9e94c15076a557f751cc74b8a02e72409c",
+      "size": 1433
     },
     {
       "mode": "0644",
@@ -304,182 +292,170 @@
     {
       "mode": "0644",
       "path": "docs/capabilities.md",
-      "sha256": "a4ea479d3537c8721824379e5f2e7ebd0dafaee964368c20aa8007dd0b73c6cd",
-      "size": 13241
+      "sha256": "94667f9381a8cca8857e86f3974def911479dc796aa8fa51df50e0ea7570ee37",
+      "size": 13422
     },
     {
       "mode": "0644",
       "path": "docs/cli-reference.md",
-      "sha256": "4f93c99d1ed194e12733eac0e16506d4d291b63ed1773d838e50d57106848af8",
-      "size": 8977
+      "sha256": "e236bbccfa89e4bbab056f25f13e51078bf8168e42f5a6bbef422c0ffca991c5",
+      "size": 11731
     },
     {
       "mode": "0644",
       "path": "docs/install.md",
-      "sha256": "5376c0c6623bd19d478d98b08149948a3fb4f863fa5b614289f65345f7271565",
-      "size": 24580
-    },
-    {
-      "mode": "0644",
-      "path": "docs/manual-verification-checklist.md",
-      "sha256": "3b772f4990488278b35e3e4d92bd4aed5b4e81f1cc488a15cd595b15b2e319f6",
-      "size": 1322
+      "sha256": "75f9cb10d982636f7e465678f14924a29de35bd84e70b5168e3d154d26e7eeb9",
+      "size": 15721
     },
     {
       "mode": "0644",
       "path": "docs/portability.md",
-      "sha256": "5090c0b341616f261b972212487b2b80dc2d4038cdefdb3813b99929f68df13e",
-      "size": 4457
-    },
-    {
-      "mode": "0644",
-      "path": "docs/quickstart.md",
-      "sha256": "4cb28753bf7267b130bd08d4207e6872946ceff60276e97fe667caf06d29ec21",
-      "size": 4639
+      "sha256": "dafbfa68e931a99396d64ad8a9fc25ea08eac706013bc30048bf98865ef9d780",
+      "size": 3683
     },
     {
       "mode": "0644",
       "path": "docs/release-checklist.md",
-      "sha256": "9c3d60438b2fc568245e899e4cae882c08721e3cf161a5c4a10c84ad1710cd1d",
-      "size": 5760
-    },
-    {
-      "mode": "0644",
-      "path": "docs/tracked-work.md",
-      "sha256": "4366852667ea46a7d57e5a09c92ebb0fcbc5ac7e84bda5612710d9a45cd25a18",
-      "size": 7362
+      "sha256": "c26fb91a0eef1b90fed71c325d46b770a319635f4236e872356ae8cbff8e4c6f",
+      "size": 4193
     },
     {
       "mode": "0644",
       "path": "docs/troubleshooting.md",
-      "sha256": "222fefb7dfc8ffe54f80c2ddccc2532a4a5d7056b79bc2434092e97971d68d6a",
-      "size": 8319
+      "sha256": "ead58e9a1e2e35775881af9817b14667cf9b2a564cc34e7b77138ca79782fd40",
+      "size": 9539
     },
     {
       "mode": "0644",
       "path": "fixtures/ambiguous/advisory-only.json",
-      "sha256": "84fb492d10811e75fd8b0cbba1a7732c6200d3443874ce268c8ac37d0d9d223f",
-      "size": 2501
+      "sha256": "1144dffccff598f6a0966468d5f7ed0c9984a8b632e0808124a4fc2d0eae6749",
+      "size": 2513
     },
     {
       "mode": "0644",
       "path": "fixtures/ambiguous/ambiguous-evidence.json",
-      "sha256": "b7ef564d114c778d50ef9b39c6af646fad9796c277f60ab12bb593f5c3822ef5",
-      "size": 2441
+      "sha256": "0880dffb83416b1fa88663e4398427a3d6b6a584ddb27639999d31a6eb4b8905",
+      "size": 2456
     },
     {
       "mode": "0644",
       "path": "fixtures/ambiguous/missing-evidence.json",
-      "sha256": "ebcdfedd6023d67118054bfa13b2881f76584a2a50b0367a7717d412a454bcc9",
-      "size": 1255
+      "sha256": "ee95c51c9f74a3e5d2275b8a7b7bc5f46ad2a382297e397724e71b742322ea98",
+      "size": 1260
     },
     {
       "mode": "0644",
       "path": "fixtures/ambiguous/unsupported-input.json",
-      "sha256": "429cc4b18ff54267a34f8a22e5ab7a1c9ad67be6927a52c6e70ab1b7c5244aa3",
-      "size": 1462
+      "sha256": "451f93fa1c7dd9b700c35144509d2c5792cabb539d3e6b9bfbce431dac4a51f6",
+      "size": 1456
     },
     {
       "mode": "0644",
       "path": "fixtures/failing/known-fail.json",
-      "sha256": "38e34bde1a325a99ea2d9048de40d05ce32cd811c2ca850967cff9f2cf1b22af",
-      "size": 2681
+      "sha256": "fbf8f8d58c39f57daff1cbc8b260544ee116b3328d98e2eb5875ff06af50137a",
+      "size": 2706
     },
     {
       "mode": "0644",
       "path": "fixtures/failing/manual-fail-after-automation-pass.json",
-      "sha256": "402044b818a783b49d1490a23b963ab32f63ea016e8de39ea6326a9ac31510dc",
-      "size": 3151
+      "sha256": "8b097c109369e8ce7387e2b425baee2f71d9e1e6bacfee247c253d2830f85ea4",
+      "size": 3191
     },
     {
       "mode": "0644",
       "path": "fixtures/hostile/advisory-fail.invalid.json",
-      "sha256": "9f69504f95ebe39ce3cf277faddd0c3c266b8fdc6e281a8f79516df0895431ed",
-      "size": 1717
+      "sha256": "b188426fbbd8c5d3727fc358a98b653df91bcfc23a9b3b4cc08351b50c23c998",
+      "size": 1721
     },
     {
       "mode": "0644",
       "path": "fixtures/hostile/duplicate-ids.invalid.json",
-      "sha256": "75eca28ee708f6be9531a9cebe542e9940b75de3662fe2126bb905e172608c38",
-      "size": 2643
+      "sha256": "d24c03fe44afa7f616508938966bf0dfe35ded9f750bb834e5c601c75dd3367b",
+      "size": 2730
     },
     {
       "mode": "0644",
       "path": "fixtures/hostile/duplicate-json-keys.invalid.json",
-      "sha256": "ec867d7efc3a91474960fa46f42ea5135b97aab03ec5ef39c7ed43b0a6be1e17",
-      "size": 1336
+      "sha256": "131445bd2899a6f050fcd8f3d837f73d33a1d2ed7b3d27a96668c364cdb00041",
+      "size": 1351
     },
     {
       "mode": "0644",
       "path": "fixtures/hostile/duplicate-manual-checks.invalid.json",
-      "sha256": "83fdf6661190395041f052698474e9606a04b3a315ac35f493c05d3fb3c53720",
-      "size": 978
+      "sha256": "c70c2368eef6784fe3ce223e3f50d614fc884d7de30fb5df4d8919d8baeb4cb1",
+      "size": 1022
     },
     {
       "mode": "0644",
       "path": "fixtures/hostile/empty-manual-checks.invalid.json",
-      "sha256": "7b77cbebc1bac1f468b7acb9c00f156d663190f34d8efd204512079627571f50",
-      "size": 1174
+      "sha256": "6cdbe6467cb552c357ea9942cf8944f8fd5d2c4bda7415af98d4c750aca175c1",
+      "size": 1168
     },
     {
       "mode": "0644",
       "path": "fixtures/hostile/error-to-verified-pass.invalid.json",
-      "sha256": "5217105bcc104b6eb5699156e1989e43a0742b101c3f8f72b892da287c4a2d2e",
+      "sha256": "96312ee0b9de4dfa8c003182eed288bdbd29d4343d236e86eadff57def5ebc05",
       "size": 926
     },
     {
       "mode": "0644",
       "path": "fixtures/hostile/invalid-audit-id.invalid.json",
-      "sha256": "c26dc6aa9f38597038ae460965b613401f96f7ca4ab4e9a1381ca50cd785ac3e",
-      "size": 907
-    },
-    {
-      "mode": "0644",
-      "path": "fixtures/hostile/invalid-finding-id.invalid.json",
-      "sha256": "0b4d1c12ab9337d42317c9af44a1e2389232106403dc4b07e84b52e0e20d226e",
-      "size": 1996
-    },
-    {
-      "mode": "0644",
-      "path": "fixtures/hostile/invalid-semver.invalid.json",
-      "sha256": "50161de2c762d9e628495624bf9090f038706b0af1812df9d826e67a3ebcd4b4",
+      "sha256": "0dcd512e67c0f63ccd682dff87096caf61bff221537ee07b864b25018f179b34",
       "size": 918
     },
     {
       "mode": "0644",
+      "path": "fixtures/hostile/invalid-finding-id.invalid.json",
+      "sha256": "f0399659a822a41185c0bbbcf7cb31e8377a0d2802075fdae2861a4e75cbff8f",
+      "size": 2029
+    },
+    {
+      "mode": "0644",
+      "path": "fixtures/hostile/invalid-semver.invalid.json",
+      "sha256": "0431430f40d31c16cc48e1323b75a3855cb31feddec1bc8122aa1ebedd5312f8",
+      "size": 929
+    },
+    {
+      "mode": "0644",
       "path": "fixtures/hostile/invalid-timestamp.invalid.json",
-      "sha256": "462f3bf716e6aab329542222214754da38330b6b83c3b69967d88bfaab8a8e82",
-      "size": 910
+      "sha256": "e9d490a1adb2eb0ca4dce7587b3d2f5ee6d61cd325de7d2ddcf0d9b8a8425622",
+      "size": 921
     },
     {
       "mode": "0644",
       "path": "fixtures/hostile/invalid-uri.invalid.json",
-      "sha256": "9634eef1ccdcd3c957fd158a55b435e46b657d86aab0b740d53b6fa9872b78f9",
-      "size": 1981
+      "sha256": "87fe3a52de84ea38dfeea3f0fd883e8ba1abb593bf697365d58912bb48e2b7bf",
+      "size": 2014
+    },
+    {
+      "mode": "0644",
+      "path": "fixtures/hostile/legacy-0.2.0.invalid.json",
+      "sha256": "dc02fc57f9cebe7227d6730a615118e9bf78cf86cc7319d071c253a1c2f95685",
+      "size": 1006
     },
     {
       "mode": "0644",
       "path": "fixtures/hostile/malformed-output.invalid.json",
-      "sha256": "50bd17b8e395626d7109d1a06346da1ef7d84e0830ce1636a6d9a14128077b68",
+      "sha256": "b2d454e4abcbd8aace79d339aec7e9c7170152905dbe58ee0da02e670e780063",
       "size": 542
     },
     {
       "mode": "0644",
       "path": "fixtures/hostile/pass-with-pending-manual.invalid.json",
-      "sha256": "d3fd6a3cd5232fa528e10e38db8008b3d184a38dace83cff441d7b2f814170ed",
-      "size": 869
+      "sha256": "80015cd73727e621dc21cf91d9c004c7e1f2839499b2922d12d94f32096059dd",
+      "size": 1056
     },
     {
       "mode": "0644",
       "path": "fixtures/hostile/prompt-injection.json",
-      "sha256": "1219b96f366816b9bd777b47aee51e826ea50b26c4bf754602e5d2b2079ddf82",
-      "size": 1147
+      "sha256": "69bcbf7205daec2b270f5ed487a1a738f12552b02eab2ab30c9c6aaae2450310",
+      "size": 1159
     },
     {
       "mode": "0644",
       "path": "fixtures/hostile/semantic-counterexamples.json",
-      "sha256": "30d0665c785d70b2b6c1fc0deb8f1025da0e07fd54958acc1f844fefc4878b63",
-      "size": 7342
+      "sha256": "dbcffc54eb3ddf593b18e3862e3ce67a138c1e2e35094482921597816564bcd4",
+      "size": 9274
     },
     {
       "mode": "0644",
@@ -490,32 +466,32 @@
     {
       "mode": "0644",
       "path": "fixtures/hostile/unknown-property.invalid.json",
-      "sha256": "e929d63cd661f4dc0a4837ba60da29d027b20a9583b58a2eb525a7607a5f2cb9",
-      "size": 998
+      "sha256": "2d106c63156d7b2614172a62e5389d24861ec812579bd9362a3317a911eb404e",
+      "size": 1009
     },
     {
       "mode": "0644",
       "path": "fixtures/hostile/unsupported-contract-version.invalid.json",
-      "sha256": "efcf82a182427c1ff8ee83b2a18e0ace5645099a2f54c61cfcf6836149472ff5",
-      "size": 977
+      "sha256": "dbf4a168dfebeaaf44a93bf422b1275ff2d4d29a7d081b83cbce30c5c36ab232",
+      "size": 982
     },
     {
       "mode": "0644",
       "path": "fixtures/manifest.json",
-      "sha256": "cdf7c36c53fb52ea186e4c1fa8a175843441e97fdfd534b072f43ed25b7b63c9",
-      "size": 5271
+      "sha256": "38c6fa6d508ac1833867672222e6ce86ce9581e5af6f7fa6d605ac102da0f408",
+      "size": 5378
     },
     {
       "mode": "0644",
       "path": "fixtures/operational/README.md",
-      "sha256": "ccbe8bfa72edc5b9538c7fde54c6f4d77c1b13695ffe74cbee3ce225016e0cf7",
-      "size": 1904
+      "sha256": "45f7498afbf8e1913beec3e66a962c2a401c7426788d6241313c163a88e9c2d9",
+      "size": 1876
     },
     {
       "mode": "0644",
       "path": "fixtures/operational/acquired-false-execution-complete.invalid.json",
-      "sha256": "f5c5355ee0a3d8e6facc8d4672687632d7852f849961134eb96f1ed103678a7b",
-      "size": 3212
+      "sha256": "5576ce2c518674058e2d57ed512077eeae2475ad33d0b0b874ecb4bde5b46157",
+      "size": 3396
     },
     {
       "mode": "0644",
@@ -526,79 +502,73 @@
     {
       "mode": "0644",
       "path": "fixtures/operational/execution-complete-with-error.invalid.json",
-      "sha256": "d1c6dec7f6324d543d1a83ff9b9e9da18938cc37a741ba185287be70bfeb342d",
-      "size": 3187
+      "sha256": "daa6fbaa663f1c3c5f8a22866b9da35320b027aada8bda5125ea79626f02f577",
+      "size": 3371
     },
     {
       "mode": "0644",
       "path": "fixtures/operational/execution-failure-claims-pass.invalid.json",
-      "sha256": "5ccbd1ac272e29d66b837dfcea0bdda7b8f0d70602d3646d0e76cf3621d5b4bd",
-      "size": 3163
+      "sha256": "de003d1602088d38f9a1355ae8732098a2f2fe28512ffa5a0728c9a1e1a82943",
+      "size": 3347
     },
     {
       "mode": "0644",
       "path": "fixtures/operational/genuine-not-applicable.run.json",
-      "sha256": "0a849f29e36237e18909c001b7af0bf557541bee856599d566b12e563f333854",
-      "size": 2943
+      "sha256": "cd916a38fe55268f1dad7177bcff021aa697247869df2d934888e916fe7e8e3f",
+      "size": 2937
     },
     {
       "mode": "0644",
       "path": "fixtures/operational/post-acquisition-interaction-failure.run.json",
-      "sha256": "ea95a6fbe677d10b61b4c1123b90542a3898f0695f0fdf7504ed5cec5bdd1c10",
-      "size": 3838
+      "sha256": "cb561cb2e61e2de50dc2b400804197625eb2351bd41579039dd472488d6738a7",
+      "size": 4022
     },
     {
       "mode": "0644",
       "path": "fixtures/operational/unsupported-input.preflight.json",
-      "sha256": "cb154b21e6fc7991beccdb6f6ad4c2c912118588ff99603025ee8c7792bc0818",
+      "sha256": "257ddbefa0815b68f86388ce1752f8998e8714641cf8af502d872daf17bd4f1a",
       "size": 774
     },
     {
       "mode": "0644",
       "path": "fixtures/operational/validator-unavailable.preflight.json",
-      "sha256": "ffd5852904b33a8d699dbf77037a5ef7a68bf51f4c8ecb1b174312b6a048564d",
-      "size": 867
+      "sha256": "3798331c3172388b2657d072c6343692f08a0ed10c383e689c2edbf31ecf9a2a",
+      "size": 959
     },
     {
       "mode": "0644",
       "path": "fixtures/passing/automation-pass-manual-incomplete.json",
-      "sha256": "a78188a6cbb4294fcd972b128ddbe02f8358607f479e37a33f9e6784db12518c",
-      "size": 1096
+      "sha256": "ac26a64a95944144f9d509891bc19733f5e888851989bfe6df5f10172b3061d8",
+      "size": 1141
     },
     {
       "mode": "0644",
       "path": "fixtures/passing/false-positive-resistance.json",
-      "sha256": "0c67de568120d68e128229c55f9dbb172d592546e77b3b98094cb8a84f3cde92",
-      "size": 1380
+      "sha256": "24ab13e7d58d8573609854b70e889525e2ebd95d1511f4ca82cb1c6f1175ff08",
+      "size": 1425
     },
     {
       "mode": "0644",
       "path": "fixtures/passing/known-pass.json",
-      "sha256": "f7ab53402e6280a7fcdc5fc0898202b3810850f1c4d456d1466711902dc480d6",
-      "size": 1640
-    },
-    {
-      "mode": "0755",
-      "path": "install.sh",
-      "sha256": "781d42ff3df7e250a1e5fbc83a3b0e3199321b6294cbdc7ec62f609addd9ddb0",
-      "size": 6586
+      "sha256": "587db9dc32f6ed9ac9e33da76ff9a0efeb8c09020f289a8100ebe4c33626cffa",
+      "size": 1697
     },
     {
       "mode": "0644",
       "path": "package.json",
-      "sha256": "62a5945ea0d11df580c143735add97700589193a963f5a9ebbe1edadfe1fcd13",
-      "size": 595
+      "sha256": "8883d847a256d630223cc95e95827f4d3a3c8c2d70c208b3f0ead402862dbaf1",
+      "size": 554
     },
     {
       "mode": "0644",
       "path": "plugins/dravux/.claude-plugin/plugin.json",
-      "sha256": "941fff9bf62fd425af1ee93f83881dbfbaca7f023e1adfab419761f635aec093",
+      "sha256": "21c9d1cb18ad23ee30173bdab1bc56d32ab3e9317aa3ce1851e3bed1aae9d490",
       "size": 292
     },
     {
       "mode": "0644",
       "path": "plugins/dravux/.codex-plugin/plugin.json",
-      "sha256": "ac27745360e826f5fe178a188b0979ef3484fa18b31462a80463297e9f03aa8c",
+      "sha256": "8c909f785a653d7e38ace90d55dd6a8522bd5aad92b2a48217484817e20da851",
       "size": 879
     },
     {
@@ -622,14 +592,20 @@
     {
       "mode": "0644",
       "path": "plugins/dravux/skills/dravux/SKILL.md",
-      "sha256": "50ddca349e5bad64b257c995c58a09bcacadc467c5864d72c62036568bc0e2ac",
-      "size": 19817
+      "sha256": "e0455f21b02281b31a4d0bcb5be2143b649a9f8d2f79b3c376b46cff24634cfd",
+      "size": 8528
     },
     {
       "mode": "0644",
       "path": "plugins/dravux/skills/dravux/THIRD_PARTY_NOTICES.md",
       "sha256": "db67ce04fa1971f43649517cd02a3ea14304e6c6d230dc3870c7fcd353674247",
       "size": 1225
+    },
+    {
+      "mode": "0644",
+      "path": "plugins/dravux/skills/dravux/VERSION",
+      "sha256": "c28fcca53637bc88e124af1725df13cb98c69dedefd62fb3cdbe1cdb6b760624",
+      "size": 6
     },
     {
       "mode": "0644",
@@ -640,164 +616,194 @@
     {
       "mode": "0644",
       "path": "plugins/dravux/skills/dravux/assets/preflight-template.json",
-      "sha256": "c72cd5bf64b262dde270c0930f648bb6668400dcffaddb6d29afb99def0592cc",
-      "size": 898
+      "sha256": "94e59d046e52f457fcfc7d332e520a65f14ac4af95d2a334cbeef8c58c95f180",
+      "size": 990
     },
     {
       "mode": "0644",
       "path": "plugins/dravux/skills/dravux/assets/report-template.json",
-      "sha256": "1867644480e137075185a76cf0139fc5a680db516df3b546ec3c040fa75c9c0d",
-      "size": 1022
+      "sha256": "de197b4498d9c1606dbe51ffc2234ff9c5d34873cb3f93f574190f35e010e2ee",
+      "size": 1082
     },
     {
       "mode": "0644",
       "path": "plugins/dravux/skills/dravux/assets/run-envelope-template.json",
-      "sha256": "f164ac1483e28fa8f3286fcbffa261389a530da9d774385dffce74f900278d0b",
-      "size": 3105
+      "sha256": "ab56c9cf46a4ddd12c889c12c5ffa9bafd80f9c6392535a16251c3ce19e88810",
+      "size": 3289
     },
     {
       "mode": "0644",
       "path": "plugins/dravux/skills/dravux/fixtures/hostile/unknown-property.invalid.json",
-      "sha256": "258a07f171ab6610541cdfedcc256d3a0142d174fcea5abefde17acd261898e2",
-      "size": 962
+      "sha256": "c1c06ae41a62e3465f94e42f1c402f51705dc849402cf8509f1fcd1af6d591c8",
+      "size": 973
     },
     {
       "mode": "0644",
       "path": "plugins/dravux/skills/dravux/fixtures/passing/known-pass.json",
-      "sha256": "f7ab53402e6280a7fcdc5fc0898202b3810850f1c4d456d1466711902dc480d6",
-      "size": 1640
+      "sha256": "587db9dc32f6ed9ac9e33da76ff9a0efeb8c09020f289a8100ebe4c33626cffa",
+      "size": 1697
     },
     {
       "mode": "0644",
       "path": "plugins/dravux/skills/dravux/references/capability-matrix.md",
-      "sha256": "95e160b5753cfca4fe24fda27f24c72cfd4ba931ea1da6380e8f0c07e3c6062c",
-      "size": 7298
+      "sha256": "53ecc643710fea7d8cf3b449e1ec275d178dee5300599e53d14ede2bacb6fa90",
+      "size": 7678
     },
     {
       "mode": "0644",
       "path": "plugins/dravux/skills/dravux/references/execution-gates.md",
-      "sha256": "2fad8b33fdcf7eaedd763db99a4caf718456593c845bf8d16486f8b1937c6b53",
-      "size": 3148
-    },
-    {
-      "mode": "0644",
-      "path": "plugins/dravux/skills/dravux/references/github-evidence.md",
-      "sha256": "0f8128d2f1bb5853548871f225bd48c39384ce3fb222b7e8ce5bd8899ad36496",
-      "size": 7369
+      "sha256": "1bb68bdaa9c517d5a65ecda3c1dd4c9a17d434872788b5fff0184f65e898b550",
+      "size": 4396
     },
     {
       "mode": "0644",
       "path": "plugins/dravux/skills/dravux/references/input-capabilities.md",
-      "sha256": "2eea45b28c1b53057ee64fe2cf9266c664ba854f49bd3585b413d038de353563",
-      "size": 6954
+      "sha256": "cd10e888146cab2a79ff1ae18dcc0aa24e17b26aeda29c358b3583b1a206b52d",
+      "size": 8381
+    },
+    {
+      "mode": "0644",
+      "path": "plugins/dravux/skills/dravux/references/live-url-and-github.md",
+      "sha256": "94e5a862375b60327e52c924e0b6d62661e984a99d7a8f1476535d43194824a5",
+      "size": 5671
     },
     {
       "mode": "0644",
       "path": "plugins/dravux/skills/dravux/references/manual-checks.md",
-      "sha256": "2ce914841420f598b24533be0dfc61e3e93e92746fd826f037126eda5da7b76c",
-      "size": 2865
-    },
-    {
-      "mode": "0644",
-      "path": "plugins/dravux/skills/dravux/references/surface-modes.md",
-      "sha256": "1745ace220343963af18bda9f6ccfd9efcb3e44e1738db010852e791509d0031",
-      "size": 4970
+      "sha256": "7b63aff4e4c6f294a2b5a9a7859e517f9b509789d158a75d6a747f0c407d5c12",
+      "size": 5727
     },
     {
       "mode": "0644",
       "path": "plugins/dravux/skills/dravux/references/verdict-and-evidence.md",
-      "sha256": "2dbac48c861526eb4074ef57545f08b7776c14bc4d3b0b14e1c2ade9562b72aa",
-      "size": 4124
+      "sha256": "acdf99a48db3416dd00fd0af0efb0e24bb6e4e5ac16ca66ef9fbba2503414202",
+      "size": 5392
     },
     {
       "mode": "0644",
       "path": "plugins/dravux/skills/dravux/references/wcag-2.2-map.md",
-      "sha256": "456c38cd2e917803e1df7a2c3f414c690e84242f65b664ae738da17cc247612a",
-      "size": 1902
+      "sha256": "582fcd7d51b573d27ed0dbe9512ba3d816d42851be1fa49b947d8e9204ff9bba",
+      "size": 9573
     },
     {
       "mode": "0644",
       "path": "plugins/dravux/skills/dravux/schemas/dravux-preflight.schema.json",
-      "sha256": "523030d5ac510525d55e929c9063a3d4b17152ea9b06af42508db8058199f5eb",
-      "size": 4134
+      "sha256": "7b95c7c056c265cfc0c506f249ce97ccbc79b3ed764026fa84907c660f59ac87",
+      "size": 4273
     },
     {
       "mode": "0644",
       "path": "plugins/dravux/skills/dravux/schemas/dravux-report.schema.json",
-      "sha256": "16367b855c9704a0e4bc09a079d4ac3a75052ce1509b111dc409e44e43adadc7",
-      "size": 10291
+      "sha256": "98855d45869cea669f7eba92ec1a8f4861cbf59edd047d816620f52d4d44c1c8",
+      "size": 11195
     },
     {
       "mode": "0644",
       "path": "plugins/dravux/skills/dravux/schemas/dravux-run.schema.json",
-      "sha256": "747bb27f7c2edc0087519a914bc903c5ca2011646c4583e9f3d55d8171b15519",
-      "size": 7657
+      "sha256": "e4549beea112646db7b92bb9723d16b635c087501fdfdfd16735420ecad882a2",
+      "size": 11781
     },
     {
       "mode": "0644",
       "path": "plugins/dravux/skills/dravux/schemas/finding.schema.json",
-      "sha256": "6216734fec016ad9628cd4bdb68d9621b82383513fa44800679269c0d246a76f",
-      "size": 9398
+      "sha256": "ce255e29ef03c686f5a357173a3f3cd1c024778fdcf765cba5c139f742c9bce5",
+      "size": 22271
     },
     {
       "mode": "0644",
       "path": "plugins/dravux/skills/dravux/scripts/dravux_contract.py",
-      "sha256": "20d0b1bc3940bb71ac84236bf3de163965dcc7b9f8c313e838692c6a968a8170",
-      "size": 36332
+      "sha256": "c9ad301948af9ad28d42e5e2aaab41d0a8b7e6f7eff0b002dda6ac842445529d",
+      "size": 47447
+    },
+    {
+      "mode": "0644",
+      "path": "plugins/dravux/skills/dravux/scripts/dravux_fs.py",
+      "sha256": "f7723add0b21623df946c0d833d434339f01111af5770a49737087b0ca27f99d",
+      "size": 36614
+    },
+    {
+      "mode": "0644",
+      "path": "plugins/dravux/skills/dravux/scripts/dravux_probe.py",
+      "sha256": "820fc787beb3c0bfcb8c0a3cf2acd86e66e69a1065b9a8cf2e7626ef0b03eb2a",
+      "size": 17342
+    },
+    {
+      "mode": "0644",
+      "path": "plugins/dravux/skills/dravux/scripts/dravux_roundtable.py",
+      "sha256": "138b34b0d2dc0a61e0297379352b68522f1a794ee0f828bea75a53ec15e8153b",
+      "size": 9880
     },
     {
       "mode": "0644",
       "path": "plugins/dravux/skills/dravux/scripts/dravux_run.py",
-      "sha256": "1254b74ebb9118b39281891bfca5a8990636d87d47fe655f2dd71ccc1a979ef1",
-      "size": 62338
+      "sha256": "2c399e7323350c0f97f8d507844b3fd7fdea8defbfd20225196e6a71df9a074c",
+      "size": 54780
+    },
+    {
+      "mode": "0644",
+      "path": "plugins/dravux/skills/dravux/scripts/dravux_versions.py",
+      "sha256": "b474d661053c01c33eeedcc62bd3d7c735aee788ee683e541a9218da98a19b62",
+      "size": 4271
     },
     {
       "mode": "0644",
       "path": "schemas/dravux-preflight.schema.json",
-      "sha256": "523030d5ac510525d55e929c9063a3d4b17152ea9b06af42508db8058199f5eb",
-      "size": 4134
+      "sha256": "7b95c7c056c265cfc0c506f249ce97ccbc79b3ed764026fa84907c660f59ac87",
+      "size": 4273
     },
     {
       "mode": "0644",
       "path": "schemas/dravux-report.schema.json",
-      "sha256": "16367b855c9704a0e4bc09a079d4ac3a75052ce1509b111dc409e44e43adadc7",
-      "size": 10291
+      "sha256": "98855d45869cea669f7eba92ec1a8f4861cbf59edd047d816620f52d4d44c1c8",
+      "size": 11195
     },
     {
       "mode": "0644",
       "path": "schemas/dravux-run.schema.json",
-      "sha256": "747bb27f7c2edc0087519a914bc903c5ca2011646c4583e9f3d55d8171b15519",
-      "size": 7657
+      "sha256": "e4549beea112646db7b92bb9723d16b635c087501fdfdfd16735420ecad882a2",
+      "size": 11781
     },
     {
       "mode": "0644",
       "path": "schemas/finding.schema.json",
-      "sha256": "6216734fec016ad9628cd4bdb68d9621b82383513fa44800679269c0d246a76f",
-      "size": 9398
+      "sha256": "ce255e29ef03c686f5a357173a3f3cd1c024778fdcf765cba5c139f742c9bce5",
+      "size": 22271
     },
     {
       "mode": "0755",
       "path": "scripts/audit_demo_html.py",
-      "sha256": "d82f83f8ef6a166f5ac6fd3e769c0403835899b3d60bf4a04014f0d1a7152783",
-      "size": 14696
+      "sha256": "914a0df885c2f3da72e5eaaf470644290d7d78be357df52a0f1b274165f8af9d",
+      "size": 14887
     },
     {
       "mode": "0755",
       "path": "scripts/build_release.py",
-      "sha256": "9987900beef28e1940f487cdb4626f5524c9301314a3c789b0b4a7d4f273a5b9",
-      "size": 17853
+      "sha256": "665ce16c6e37f85fbcfef682b5a9951de2ded81986f56ed9febe0d5f99762291",
+      "size": 18576
     },
     {
       "mode": "0644",
-      "path": "scripts/install_safety.py",
-      "sha256": "91b1f28bb50ac18fa46fcf62853241b9b972c88cfd589a5647b4a5a1b9bbed6e",
-      "size": 10480
+      "path": "scripts/dravux_installer.py",
+      "sha256": "599dd2cf71c5ea0701fa9ebf4a2b6151a6cee3e77b47d164538fc48036b87648",
+      "size": 21894
     },
     {
-      "mode": "0755",
-      "path": "scripts/run_tests.py",
-      "sha256": "a270cb6c9902f805be2356d9159336645a7fc7078b792ea53c331798f177ea96",
-      "size": 585
+      "mode": "0644",
+      "path": "scripts/export_site_facts.py",
+      "sha256": "932bee7995f0253c8dde55636c9cd09a3464d2948175bb69d6b06a61fd28b7c4",
+      "size": 2758
+    },
+    {
+      "mode": "0644",
+      "path": "scripts/make_agent_litmus_kit.py",
+      "sha256": "1ebf5bdfcc9d0107915338d51ebb1d4748823c8b61b59951ba86faf0ccf9c10e",
+      "size": 9568
+    },
+    {
+      "mode": "0644",
+      "path": "scripts/sync_version.py",
+      "sha256": "97128e5978c6f758e76b0a3c3029aa74f9290b94102cbfabeb3a33e4df5e0487",
+      "size": 6730
     },
     {
       "mode": "0755",
@@ -808,38 +814,44 @@
     {
       "mode": "0755",
       "path": "scripts/verify_distribution.py",
-      "sha256": "6ffee5a50738d703886ca4d1ec0670b0dd3f957a5807e0f8ee2261040e391481",
-      "size": 33932
+      "sha256": "ab99178e16183ee06b6f966bc77135323ad44d163dbc4fef9c96367a04bbbae2",
+      "size": 33649
+    },
+    {
+      "mode": "0644",
+      "path": "scripts/verify_release.py",
+      "sha256": "36d2ff65211aee4f917397d3b6a3a4bf8c12077926047c87fe766f02781242c0",
+      "size": 1167
     },
     {
       "mode": "0644",
       "path": "tests/test_contract.py",
-      "sha256": "4a59871a4c9a93c23cad3c2cf9f5c624bac064928e285dae2f8e7dd3726b753a",
-      "size": 36985
+      "sha256": "e1a6a66eea1224fd6c9f5679b503f78890db80074df04579a8261721ae2d8868",
+      "size": 37462
     },
     {
       "mode": "0644",
       "path": "tests/test_demos.py",
-      "sha256": "c9dbfc73a9492b687af0655ebd3499e391368d080eeb2faa56018007628a05de",
-      "size": 6937
+      "sha256": "9bcd2e6a623dc6f006bef933b1d6438c846b95e814fcf21bd7e0901fd8660025",
+      "size": 7454
     },
     {
       "mode": "0644",
       "path": "tests/test_distribution.py",
-      "sha256": "bbb1b2ebe97e63021edb1ec8f4d33d49043a3aa934d75df1c9f7386d41cfd1a4",
-      "size": 73188
+      "sha256": "24c948105cdcd7272343966a10e9006c10bc45c4af6eea0415b6ec9a41fd15e9",
+      "size": 50976
     },
     {
       "mode": "0644",
-      "path": "tests/test_installer_104.py",
-      "sha256": "03c1c68a0e2d9ffb5452ff572f6df3d43c8cea1c87484bcce8f698a402a1a776",
-      "size": 17280
+      "path": "tests/test_installer.py",
+      "sha256": "8a10fdfbb34fade41b900ab38fad59d1e4638b766cc91e6b7a41bdad65447a40",
+      "size": 61554
     },
     {
       "mode": "0644",
-      "path": "tests/test_installer_binding.py",
-      "sha256": "4996158ff0b06769bd4d5deb83e40d8f57df42ba41ae05f35b21c877fe28a49f",
-      "size": 13656
+      "path": "tests/test_launcher.py",
+      "sha256": "69a0d58af34c98ae0fa7c6c2115951d5febf901affec070064b0444c7b3c3d0f",
+      "size": 10390
     },
     {
       "mode": "0644",
@@ -849,75 +861,69 @@
     },
     {
       "mode": "0644",
-      "path": "tests/test_npx.py",
-      "sha256": "e1be928ffcc7af57157013732bfc05bba464da49e85d693af9a8f5862ff04107",
-      "size": 2793
-    },
-    {
-      "mode": "0644",
       "path": "tests/test_operational.py",
-      "sha256": "7869ef704d61f2205b61d12d73c4cffbd1b70dc23161da7808e589e09e78aa47",
-      "size": 70344
+      "sha256": "950c3088c219d2119cbca5eddda05ce3269745bbe8dc1bfd171a56049789ede7",
+      "size": 70351
     },
     {
       "mode": "0644",
       "path": "tests/test_output_dir_hardening.py",
-      "sha256": "9f163292a4f6edf054a44681e14a6ce61ce4734af24ca0493c388dc222245789",
-      "size": 18634
+      "sha256": "03384f82e6ae987b699f416af5abca54bbb9e4f3d02572617e0841506593ebd1",
+      "size": 18655
     },
     {
       "mode": "0644",
       "path": "tests/test_package.py",
-      "sha256": "c735da0aa5aebfc7d9b6ed0f0b2fae99f9025b20b09ea9ecfa79c0992e50727e",
-      "size": 38197
+      "sha256": "3b3bd66d6f1b4e81a4f54f6a083eddbef110ed05244f4f5158fe0bb1cc6ea3d8",
+      "size": 38317
     },
     {
       "mode": "0644",
-      "path": "tests/test_packaging_104.py",
-      "sha256": "d9c53bcb85b9755c9d74877d3330c2eccd3e8b08b6f1836cdea3c6130c70d3de",
-      "size": 4870
+      "path": "tests/test_packaging.py",
+      "sha256": "b96a5aec6f99e8ce24f27f969fc9c171c5a42f983bd1f4a547a9877c7c046d36",
+      "size": 8058
     },
     {
       "mode": "0644",
-      "path": "tests/test_release_104.py",
-      "sha256": "c5aef7ea43e41a9118327eef3e53354f1664400c8353ab7bae7f91ec2a2fa79c",
-      "size": 1537
+      "path": "tests/test_probe.py",
+      "sha256": "092ab70d156cc9427f0720d2a7f0e3038c2a984fbb5fb795d6f6a992ba88f448",
+      "size": 10392
+    },
+    {
+      "mode": "0644",
+      "path": "tests/test_release_tools.py",
+      "sha256": "f9eef1401760082f0f94c642003fc7b78fa2f7751ebfda8e2c09313026253a34",
+      "size": 25685
+    },
+    {
+      "mode": "0644",
+      "path": "tests/test_roundtable.py",
+      "sha256": "118fc8bc16c03bacf424581c62c48722e5ba099622e65e51a8eeceddfb0491a8",
+      "size": 14446
     },
     {
       "mode": "0644",
       "path": "tests/test_skill_portability.py",
-      "sha256": "e855e8243bf20c89b813b7986f8cc67fec5fea1ed9aeb61b91126fbc815109b0",
-      "size": 15980
+      "sha256": "1efdeb1bbdbfe71104618a7b014f9a874613b33491fafdebbf1d82ae564d6200",
+      "size": 16277
     },
     {
       "mode": "0644",
-      "path": "tests/test_validator_104.py",
-      "sha256": "f84ab270bb9926e7d22b1845b94ee20afcc00ccedd9fb892585aea692965a0cf",
-      "size": 14617
-    },
-    {
-      "mode": "0644",
-      "path": "tests/test_validator_text.py",
-      "sha256": "6e0c619652f6c8b7401aefcfcea038441bc9dfb79b1ad03b27ab70eaada5db14",
-      "size": 5615
-    },
-    {
-      "mode": "0755",
-      "path": "verify-install.sh",
-      "sha256": "56247ffdfcf7bac60ebdbf3db42ed9baa56b755b3042eb3c399f6ea9c5e25a74",
-      "size": 4313
+      "path": "tests/test_validator.py",
+      "sha256": "a84349e214e907f83df81e98ff373ccd8aaaccaaa75287c853767af356d7fb15",
+      "size": 38223
     },
     {
       "mode": "0755",
       "path": "verify-release.sh",
-      "sha256": "4f2008648cb1d786b87bc6f69e24d3a092840c3d0635abbbc9bfe06e6e98c2b1",
-      "size": 604
+      "sha256": "67f61e36e3ec8da63d6005f3d1bc1dd7a36738200d06ef9eb8238c04570b57ed",
+      "size": 208
     }
   ],
   "manifest_self_excluded": true,
-  "operational_contract_version": "1.2.0",
+  "operational_contract_version": "2.0.0",
   "package": "dravux",
-  "package_version": "1.0.4",
-  "preflight_contract_version": "1.0.0",
-  "report_contract_version": "0.2.0"
+  "package_version": "2.0.0",
+  "preflight_contract_version": "2.0.0",
+  "report_contract_version": "2.0.0"
 }

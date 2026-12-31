@@ -8,7 +8,7 @@ For a downloaded artifact, do not extract, upload, install, or run it until its 
 the exact entry in the accompanying `SHA256SUMS.txt`. After a matching release-archive digest,
 extract it and run `sh verify-release.sh` before the plugin commands below. A same-channel checksum,
 the embedded manifest, and the internal release record detect corruption or inconsistency only; they
-do not authenticate the publisher. Dravux 1.0.4 has no cryptographic publisher signature.
+do not authenticate the publisher. This release has no cryptographic publisher signature.
 **Publisher authenticity was not independently verified.**
 Details: [SECURITY.md](../../SECURITY.md).
 
@@ -67,8 +67,8 @@ the full surface-by-surface picture.
 
 ## If it will not install
 
-- **Plugin commands are not recognised.** Use the plain installer instead: `sh install.sh --codex
-  --project-dir <your project folder>` from the top of this package.
+- **Plugin commands are not recognised.** Use the plain installer instead:
+  `npx --yes dravux setup --codex --project-dir <your project folder>`.
 - **The app still shows an old copy.** Remove the old plugin and the old local source, then add this
   package's folder again. The commands are in
   [Update or remove](../../docs/install.md#update-or-remove).

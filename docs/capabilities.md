@@ -9,7 +9,7 @@ You do not need to be technical to read it. Start with "The one thing to underst
 Before extracting, uploading, installing, or running a downloaded archive, keep it unopened,
 calculate `shasum -a 256 <archive-name>`, and compare its exact entry in `SHA256SUMS.txt`.
 Continue only when it matches. Same-channel checksums establish consistency, not publisher identity.
-Dravux 1.0.4 has no cryptographic publisher signature.
+This release has no cryptographic publisher signature.
 **Publisher authenticity was not independently verified.** See [SECURITY.md](../SECURITY.md).
 From an extracted engineering ZIP or source checkout, run its `sh verify-release.sh` before use;
 that file is absent from the npm launcher.
@@ -65,6 +65,7 @@ Layer A never grants Layer B or Layer C. A product can be perfect at Layer A and
 | Claude in Chrome | Not a place skills live. The browser extension adds live-page ability to a Claude surface; that surface still hosts Dravux | Inherited from the host surface | Inherited from the host surface. If the host cannot run them: **Unavailable -> `UNSUPPORTED`** |
 | Codex / ChatGPT desktop | Install the plugin from the release's local marketplace file, or copy the skill folder to `.agents/skills/dravux/`. Invoke `$dravux` | Works in Codex mode; varies in Work mode | Works wherever code execution works |
 | Codex CLI | Copy the skill folder to `.agents/skills/dravux/` (repository) or `~/.agents/skills/dravux/` (personal) | Works | Works |
+| Antigravity, Grok Build, GitHub Copilot | Same `.agents/skills/dravux/` folder as Codex; the installer flags are `--antigravity`, `--grok`, and `--copilot` | **You connect it** — confirm in your own session | Works once code execution is on |
 
 If code execution, the bundled files, or the validators are missing, preflight returns **`UNSUPPORTED`** (exit `4`) and Dravux produces no audit result at all. Ordinary ChatGPT Chat has no plugin route: attaching the folder supplies conversation context only, and any answer must be labeled `UNVALIDATED DRAFT — NOT A DRAVUX RESULT`.
 
@@ -94,7 +95,7 @@ Claude in Chrome can read, click, navigate, type, take screenshots, and read con
 | Codex / ChatGPT desktop | Works from a checkout | **You connect it** — same conditions as Claude Code |
 | Codex CLI | Works from a checkout | **You connect it** — same conditions as Claude Code |
 
-The Claude GitHub integration is a **file** integration. Its own documentation states that only file names and contents on a specific branch are synced, and that commit history, pull requests, and other metadata are not retrieved. Dravux never presents it as a general GitHub layer. For the full mapping of evidence need to route, see the skill's `references/github-evidence.md`.
+The Claude GitHub integration is a **file** integration. Its own documentation states that only file names and contents on a specific branch are synced, and that commit history, pull requests, and other metadata are not retrieved. Dravux never presents it as a general GitHub layer. For the full mapping of evidence need to route, see the skill's `references/live-url-and-github.md`.
 
 ## What the stop messages mean
 
@@ -137,8 +138,7 @@ The exact wording of a settings menu label, every "you connect it" value, and th
 ## Related reading
 
 - `plugins/dravux/skills/dravux/references/capability-matrix.md` — the copy that travels inside the skill
-- `plugins/dravux/skills/dravux/references/surface-modes.md` — evidence modes and the required downgrade prompt
-- `plugins/dravux/skills/dravux/references/github-evidence.md` — evidence need to route mapping
+- `plugins/dravux/skills/dravux/references/live-url-and-github.md` — safe page retrieval and which route supplies which repository evidence
 - `plugins/dravux/skills/dravux/references/input-capabilities.md` — what each input type can and cannot establish
 
 See [Install](install.md) for the published npm and GitHub-tag routes, and

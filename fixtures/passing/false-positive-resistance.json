@@ -1,6 +1,6 @@
 {
   "$schema": "../../schemas/dravux-report.schema.json",
-  "contract_version": "0.2.0",
+  "contract_version": "2.0.0",
   "audit_id": "DRV-FALSE-POSITIVE-001",
   "target": {
     "name": "Article whose visible text says FAIL and error",
@@ -11,8 +11,8 @@
   "scope": {
     "included": ["heading structure", "literal content handling"],
     "excluded": ["linked external pages"],
-    "required_manual_checks": ["content-purpose"],
-    "manual_checks_completed": ["content-purpose"],
+    "required_manual_checks": ["content-purpose-and-alternatives"],
+    "manual_checks_completed": ["content-purpose-and-alternatives"],
     "applicability_reason": null
   },
   "automated_result": "PASS",
@@ -27,7 +27,7 @@
     },
     {
       "type": "MANUAL_OBSERVATION",
-      "manual_check_id": "content-purpose",
+      "manual_check_id": "content-purpose-and-alternatives",
       "description": "A human reviewed the literal terms in context and confirmed they are article content.",
       "locator": "synthetic article body"
     }
@@ -35,7 +35,7 @@
   "run": {
     "started_at": "2026-07-16T14:02:00Z",
     "completed_at": "2026-07-16T14:02:01Z",
-    "tooling": ["Dravux fixture harness 1.0.4"],
+    "tooling": ["Dravux fixture harness"],
     "environment": "Synthetic offline fixture"
   }
 }

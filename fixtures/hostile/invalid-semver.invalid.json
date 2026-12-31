@@ -13,7 +13,7 @@
     ],
     "excluded": [],
     "required_manual_checks": [
-      "keyboard"
+      "keyboard-navigation"
     ],
     "manual_checks_completed": [],
     "applicability_reason": null

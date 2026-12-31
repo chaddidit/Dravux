@@ -30,6 +30,7 @@ out/
 config/local-paths.json
 config/*.private.json
 .claude/settings.local.json
+.cursor/
 dist-release/
 node_modules/
 *.tgz

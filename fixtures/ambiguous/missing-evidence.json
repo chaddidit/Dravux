@@ -1,6 +1,6 @@
 {
   "$schema": "../../schemas/dravux-report.schema.json",
-  "contract_version": "0.2.0",
+  "contract_version": "2.0.0",
   "audit_id": "DRV-MISSING-EVIDENCE-001",
   "target": {
     "name": "Screenshot reported as a keyboard failure",
@@ -11,7 +11,7 @@
   "scope": {
     "included": ["available screenshot"],
     "excluded": ["DOM", "live interaction", "keyboard session"],
-    "required_manual_checks": ["keyboard"],
+    "required_manual_checks": ["keyboard-navigation"],
     "manual_checks_completed": [],
     "applicability_reason": null
   },
@@ -35,7 +35,7 @@
   "run": {
     "started_at": "2026-07-16T14:05:00Z",
     "completed_at": "2026-07-16T14:05:01Z",
-    "tooling": ["Dravux capability check 1.0.4"],
+    "tooling": ["Dravux capability check"],
     "environment": "Synthetic screenshot-only fixture"
   }
 }

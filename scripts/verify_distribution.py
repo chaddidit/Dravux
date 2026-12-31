@@ -40,6 +40,17 @@ ATTESTATION = ROOT / "RELEASE_ATTESTATION.json"
 EXPECTED_STRICT_JSON_REJECTIONS = {
     "fixtures/hostile/duplicate-json-keys.invalid.json": "duplicate JSON key",
 }
+# Setup copies bundled files and nothing else: no network access, package managers, privilege
+# changes, shell strings, or dynamic code in anything that runs on the user's computer.
+INSTALLER_CODE = (
+    "bin/dravux.js",
+    "scripts/dravux_installer.py",
+    "plugins/dravux/skills/dravux/scripts/dravux_fs.py",
+)
+FORBIDDEN_INSTALLER_OPERATION = re.compile(
+    r"\b(?:curl|wget|brew|pip3?|sudo|urllib|http\.client|requests|fetch|eval|exec|execSync|os\.system)\b"
+    r"|\bnpm (?:install|exec)\b|\bshell\s*[=:]\s*(?:True|true)\b|\brequire\(['\"](?:node:)?(?:https?|net)['\"]\)"
+)
 BUILDER_PATH = ROOT / "scripts" / "build_release.py"
 if not BUILDER_PATH.is_file():
     raise SystemExit("FAIL: required release file(s) missing: scripts/build_release.py")
@@ -68,8 +79,7 @@ MAX_ARCHIVE_MEMBER_BYTES = 16 * 1024 * 1024
 MAX_ARCHIVE_TOTAL_BYTES = 64 * 1024 * 1024
 MAX_ARCHIVE_EXPANSION_RATIO = 100
 ALLOWED_ARCHIVE_COMPRESSION = {zipfile.ZIP_STORED, zipfile.ZIP_DEFLATED}
-SEMVER = re.compile(r"^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$")
-RUN_CONTRACT_PATTERN = re.compile(r'^RUN_CONTRACT_VERSION\s*=\s*"([^"]+)"', re.MULTILINE)
+SEMVER = BUILD_RELEASE.SEMVER
 try:
     PACKAGE_VERSION = (ROOT / "VERSION").read_text(encoding="utf-8").strip()
 except OSError as exc:
@@ -118,20 +128,8 @@ def is_os_metadata(relative):
     return any(part in OS_METADATA_NAMES or part.startswith("._") for part in Path(relative).parts)
 
 
-def run_contract_version():
-    """Read the shipped operational contract version from its single source of truth."""
-    match = RUN_CONTRACT_PATTERN.search((SKILL / "scripts" / "dravux_run.py").read_text(encoding="utf-8"))
-    require(match is not None, "dravux_run.py does not declare RUN_CONTRACT_VERSION")
-    return match.group(1)
-
-
 def digest(path):
     return hashlib.sha256(path.read_bytes()).hexdigest()
-
-
-def canonical_mode(path):
-    """Release mode independent of the checking-out umask; git tracks only the executable bit."""
-    return 0o755 if path.stat().st_mode & stat.S_IXUSR else 0o644
 
 
 def release_paths():
@@ -219,12 +217,8 @@ def verify_manifest():
     require(isinstance(payload, dict), "release manifest must be a JSON object")
     require(payload.get("package") == "dravux", "release manifest package mismatch")
     require(payload.get("package_version") == PACKAGE_VERSION, "release manifest package version mismatch")
-    require(payload.get("report_contract_version") == "0.2.0", "release manifest contract version mismatch")
-    require(payload.get("preflight_contract_version") == "1.0.0", "release manifest preflight version mismatch")
-    require(
-        payload.get("operational_contract_version") == run_contract_version(),
-        "release manifest operational version mismatch",
-    )
+    for key, version in BUILD_RELEASE.CONTRACT_VERSIONS.items():
+        require(payload.get(key) == version, f"release manifest {key} mismatch")
     require(payload.get("archive_root") == f"Dravux-{PACKAGE_VERSION}", "release manifest archive root mismatch")
     files = payload.get("files")
     require(isinstance(files, list), "release manifest files must be an array")
@@ -253,7 +247,7 @@ def verify_manifest():
         item = listed[relative]
         require(item.get("sha256") == digest(path), f"release manifest hash mismatch: {_quoted(relative)}")
         require(item.get("size") == path.stat().st_size, f"release manifest size mismatch: {_quoted(relative)}")
-        require(item.get("mode") == format(canonical_mode(path), "04o"), f"release manifest mode mismatch: {_quoted(relative)}")
+        require(item.get("mode") == format(BUILD_RELEASE.canonical_mode(path), "04o"), f"release manifest mode mismatch: {_quoted(relative)}")
 
 
 def _is_irregular_member(item):
@@ -578,10 +572,10 @@ def main():
             continue
         if is_os_metadata(relative):
             continue
-        require(not any(part in forbidden_names for part in relative.parts), f"excluded path present: {_quoted(relative)}")
-        require(not path.is_symlink(), f"symlink present: {_quoted(relative)}")
+        require(not any(part in forbidden_names for part in relative.parts), f"excluded path present: {_quoted(relative.as_posix())}")
+        require(not path.is_symlink(), f"symlink present: {_quoted(relative.as_posix())}")
         mode = path.lstat().st_mode
-        require(stat.S_ISDIR(mode) or stat.S_ISREG(mode), f"special file present: {_quoted(relative)}")
+        require(stat.S_ISDIR(mode) or stat.S_ISREG(mode), f"special file present: {_quoted(relative.as_posix())}")
 
     for path in release_paths():
         if path.suffix == ".json" and path.is_file() and not is_os_metadata(path.relative_to(ROOT)):
@@ -655,9 +649,9 @@ def main():
         for pattern in secret_patterns:
             require(pattern.search(text) is None, f"secret-like value present: {_quoted(relative)}")
 
-    install_text = (ROOT / "install.sh").read_text(encoding="utf-8")
-    for token in ("curl ", "wget ", "brew ", "pip ", "npm ", "npx ", "sudo ", "eval ", "source "):
-        require(token not in install_text, f"installer contains forbidden operation: {token.strip()}")
+    for relative in INSTALLER_CODE:
+        found = FORBIDDEN_INSTALLER_OPERATION.search((ROOT / relative).read_text(encoding="utf-8"))
+        require(found is None, f"installer contains forbidden operation: {relative}: {found.group() if found else ''}")
 
     env = os.environ.copy()
     env["PYTHONDONTWRITEBYTECODE"] = "1"

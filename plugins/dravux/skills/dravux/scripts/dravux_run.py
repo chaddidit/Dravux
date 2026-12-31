@@ -4,9 +4,7 @@
 import argparse
 import ipaddress
 import json
-import os
 import re
-import stat
 import sys
 import urllib.parse
 import unicodedata
@@ -25,15 +23,24 @@ from dravux_contract import (  # noqa: E402
     _parse_rfc3339_datetime,
     _is_rfc3339_datetime,
     _quoted,
+    _validate_manual_check_ids,
+    _validate_session_id,
     _validate_text_controls,
     load_json_path,
     validate_report,
+    waived_manual_checks,
+)
+from dravux_fs import OUTPUT_DIR_NAME, guarded_roots, system_ops, validate_path_text  # noqa: E402
+from dravux_roundtable import roundtable_lines, roundtable_receipt, validate_roundtable  # noqa: E402
+from dravux_versions import (  # noqa: E402
+    MANUAL_CHECK_MINIMUMS,
+    PACKAGE_VERSION,
+    PACKAGE_VERSION_PATTERN,
+    PREFLIGHT_VERSION,
+    RUN_CONTRACT_VERSION,
+    manual_check_label,
 )
 
-
-PACKAGE_VERSION = "1.0.4"
-PREFLIGHT_VERSION = "1.0.0"
-RUN_CONTRACT_VERSION = "1.2.0"
 
 REQUEST_MODES = (
     "CONTRACT_ONLY",
@@ -88,8 +95,6 @@ VERIFIED_PASS_STATUSES = {"VERIFIED PASS", "VERIFIED_PASS"}
 # SOURCE, DOM, SCREENSHOT, DOCUMENT_STRUCTURE, or MANUAL_OBSERVATION item about a target it never had.
 DIAGNOSTIC_EVIDENCE_TYPES = {"TOOL_OUTPUT", "COMMAND_OUTPUT"}
 
-GUARD_MARKERS = ("SKILL.md", "RELEASE_MANIFEST.json")
-OUTPUT_DIR_NAME = "dravux-audits"
 AUDIT_ID_PATTERN = re.compile(r"^[a-z0-9-]{1,64}$")
 OUTPUT_DIR_INPUT_EXIT = 2
 OUTPUT_DIR_REFUSED_EXIT = 5
@@ -107,7 +112,8 @@ PREFLIGHT_REQUIRED = {
     "next_action",
 }
 PREFLIGHT_ALLOWED = PREFLIGHT_REQUIRED | {"$schema"}
-SURFACE_KEYS = {"provider", "product", "mode"}
+SURFACE_REQUIRED = {"provider", "product", "mode"}
+SURFACE_KEYS = SURFACE_REQUIRED | {"session_id"}
 TARGET_KEYS = {"input_type", "location"}
 CAPABILITY_KEYS = {
     "code_execution",
@@ -125,7 +131,7 @@ RUN_REQUIRED = {
     "execution",
     "report",
 }
-RUN_ALLOWED = RUN_REQUIRED | {"$schema"}
+RUN_ALLOWED = RUN_REQUIRED | {"$schema", "roundtable"}
 EXECUTION_KEYS = {"completed", "failure_stage", "error"}
 ACQUISITION_KEYS = {
     "attempted",
@@ -141,13 +147,7 @@ ACQUISITION_KEYS = {
     "error",
 }
 
-WEBSITE_MANUAL_CHECKS = {
-    "keyboard",
-    "screen-reader",
-    "zoom-reflow",
-    "color-contrast-rendered",
-    "focus-order",
-}
+WEBSITE_MANUAL_CHECKS = MANUAL_CHECK_MINIMUMS["WEBSITE"]
 
 MODE_CLAIMS = {
     "CONTRACT_ONLY": (
@@ -216,6 +216,10 @@ def _validate_string_list(value: Any, label: str, errors: List[str]) -> None:
             seen.add(item)
 
 
+def _is_supported_package_version(value: Any) -> bool:
+    return isinstance(value, str) and bool(PACKAGE_VERSION_PATTERN.fullmatch(value))
+
+
 def _bundle_self_test() -> Tuple[bool, str]:
     skill_root = Path(__file__).resolve().parents[1]
     valid_reports = (
@@ -255,15 +259,16 @@ def validate_preflight(profile: Any) -> List[str]:
 
     if profile.get("preflight_version") != PREFLIGHT_VERSION:
         errors.append(f"preflight.preflight_version must be {PREFLIGHT_VERSION}")
-    if profile.get("package_version") != PACKAGE_VERSION:
-        errors.append(f"preflight.package_version must be {PACKAGE_VERSION}")
+    if not _is_supported_package_version(profile.get("package_version")):
+        errors.append(f"preflight.package_version must be a 2.x.y semantic version such as {PACKAGE_VERSION}")
 
     surface = profile.get("surface")
-    _require_object(surface, SURFACE_KEYS, SURFACE_KEYS, "preflight.surface", errors)
+    _require_object(surface, SURFACE_REQUIRED, SURFACE_KEYS, "preflight.surface", errors)
     if isinstance(surface, dict):
-        for key in SURFACE_KEYS:
+        for key in sorted(SURFACE_REQUIRED | (SURFACE_KEYS & set(surface))):
             if not _is_nonempty_string(surface.get(key)):
                 errors.append(f"preflight.surface.{key} must be a non-empty string")
+        _validate_session_id(surface.get("session_id"), "preflight.surface.session_id", errors)
 
     target = profile.get("target")
     _require_object(target, TARGET_KEYS, TARGET_KEYS, "preflight.target", errors)
@@ -330,6 +335,7 @@ def validate_preflight(profile: Any) -> List[str]:
 
     checks = profile.get("required_manual_checks")
     _validate_string_list(checks, "preflight.required_manual_checks", errors)
+    _validate_manual_check_ids(checks, "preflight.required_manual_checks", errors)
     if isinstance(target, dict) and target.get("input_type") == "WEBSITE" and isinstance(checks, list):
         missing_checks = sorted(WEBSITE_MANUAL_CHECKS - set(item for item in checks if isinstance(item, str)))
         if missing_checks:
@@ -391,7 +397,11 @@ def _run_preflight_diagnostic(envelope: Any, error: str) -> str:
             expected = expected.get(key) if isinstance(expected, dict) else None
         return _preflight_diagnostic(envelope.get("preflight"), f"preflight.{field} must equal {repr(expected)[:80]}")
     if error.startswith("report omits preflight manual checks:"):
-        return _preflight_diagnostic(envelope.get("preflight"), "preflight.required_manual_checks must all be declared in report.scope.required_manual_checks")
+        return _preflight_diagnostic(
+            envelope.get("preflight"),
+            "preflight.required_manual_checks must all be declared in report.scope.required_manual_checks "
+            "or waived in report.scope.excluded as '<check-id>: <reason>'",
+        )
     if error.startswith(("report cannot complete manual checks when preflight.", "report cannot contain MANUAL_OBSERVATION evidence when preflight.")):
         return _preflight_diagnostic(envelope.get("preflight"), "preflight.capabilities.manual_evidence must be True to support manual evidence")
     return error
@@ -620,8 +630,8 @@ def validate_run(envelope: Any) -> List[str]:
         errors.append("run.$schema must be a non-empty string when present")
     if envelope.get("run_contract_version") != RUN_CONTRACT_VERSION:
         errors.append(f"run.run_contract_version must be {RUN_CONTRACT_VERSION}")
-    if envelope.get("package_version") != PACKAGE_VERSION:
-        errors.append(f"run.package_version must be {PACKAGE_VERSION}")
+    if not _is_supported_package_version(envelope.get("package_version")):
+        errors.append(f"run.package_version must be a 2.x.y semantic version such as {PACKAGE_VERSION}")
 
     profile = envelope.get("preflight")
     decision = preflight_decision(profile)
@@ -690,7 +700,7 @@ def validate_run(envelope: Any) -> List[str]:
     scope = report.get("scope") if isinstance(report.get("scope"), dict) else {}
     required = set(item for item in profile.get("required_manual_checks", []) if isinstance(item, str))
     reported_required = set(item for item in scope.get("required_manual_checks", []) if isinstance(item, str))
-    missing_manual = sorted(required - reported_required)
+    missing_manual = sorted(required - reported_required - waived_manual_checks(scope))
     if missing_manual:
         errors.append(f"report omits preflight manual checks: {', '.join(_quoted(item) for item in missing_manual)}")
 
@@ -829,6 +839,12 @@ def validate_run(envelope: Any) -> List[str]:
             }
             if not evidence_types or not evidence_types.issubset({"SOURCE", "TOOL_OUTPUT"}):
                 errors.append(f"SOURCE_TEXT findings[{index}] may use only SOURCE or TOOL_OUTPUT evidence")
+
+    roundtable = envelope.get("roundtable")
+    if roundtable is not None:
+        if selected == "CONTRACT_ONLY":
+            errors.append("CONTRACT_ONLY runs cannot carry a roundtable; there is no target result to review")
+        errors.extend(validate_roundtable(roundtable, profile, report))
     return errors
 
 
@@ -890,7 +906,7 @@ def build_receipt(envelope: Dict[str, Any]) -> Dict[str, Any]:
     else:
         meaning = "The declared run is valid; no further conclusion is established."
     return {
-        "package_version": PACKAGE_VERSION,
+        "package_version": envelope["package_version"],
         "run_contract_version": RUN_CONTRACT_VERSION,
         "report_contract_version": report["contract_version"],
         "surface": f"{surface['provider']} — {surface['product']} ({surface['mode']})",
@@ -903,199 +919,12 @@ def build_receipt(envelope: Dict[str, Any]) -> Dict[str, Any]:
         "automated_result": report["automated_result"],
         "final_status": final_status,
         "manual_checks_remaining": pending,
+        "manual_checks_remaining_details": [{"id": item, "label": manual_check_label(item)} for item in pending],
+        "manual_checks_excluded": sorted(waived_manual_checks(scope) - required),
         "meaning": meaning,
         "next_action": profile["next_action"],
+        "roundtable": roundtable_receipt(envelope.get("roundtable")),
     }
-
-
-def guarded_roots(base: Path) -> List[Path]:
-    """Every directory from base upward that carries a Dravux tree marker.
-
-    An installed skill, a source checkout, and an extracted release all carry at
-    least one of SKILL.md or RELEASE_MANIFEST.json. Audit output written inside
-    such a tree contaminates the very files a manifest verification checks, so
-    those directories are off limits. The list runs innermost first.
-    """
-    roots: List[Path] = []
-    for candidate in (base,) + tuple(base.parents):
-        for marker in GUARD_MARKERS:
-            try:
-                (candidate / marker).lstat()
-            except FileNotFoundError:
-                continue
-            except OSError:
-                pass  # Unreadable markers cannot establish that output here is safe.
-            roots.append(candidate)
-            break
-    return roots
-
-
-def _open_stable_directory(path: Path, dir_fd: Any = None) -> Tuple[Any, os.stat_result]:
-    """Open a directory without following its final component and confirm path identity."""
-    flags = os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW
-    descriptor = os.open(str(path), flags, dir_fd=dir_fd)
-    try:
-        opened = os.fstat(descriptor)
-        current = os.stat(str(path), dir_fd=dir_fd, follow_symlinks=False)
-        if not stat.S_ISDIR(opened.st_mode) or stat.S_ISLNK(current.st_mode):
-            raise OSError("output folder is not a physical directory")
-        if (opened.st_dev, opened.st_ino) != (current.st_dev, current.st_ino):
-            raise OSError("output folder changed while it was being opened")
-        return descriptor, opened
-    except BaseException:
-        os.close(descriptor)
-        raise
-
-
-def _remove_created_directory(
-    descriptor: Any, name: str, created: os.stat_result, problem: str
-) -> str:
-    """Remove only this run's empty directory, never a replacement at the same name."""
-    try:
-        current = os.stat(name, dir_fd=descriptor, follow_symlinks=False)
-        if not stat.S_ISDIR(current.st_mode) or (
-            current.st_dev, current.st_ino
-        ) != (created.st_dev, created.st_ino):
-            raise OSError("the folder name no longer identifies the created directory")
-        os.rmdir(name, dir_fd=descriptor)
-    except OSError:
-        return (
-            problem.replace("Nothing was created.", "").rstrip()
-            + f" A folder named {_quoted(name)} was created and could not be safely removed. "
-            "Nothing was written into it."
-        )
-    return problem
-
-
-def _descriptor_path(descriptor: Any) -> Any:
-    """Where the held directory is now, asked of the kernel instead of walking a path."""
-    try:
-        import fcntl
-
-        # Python 3.8 omits F_GETPATH, but macOS provides it as command 50.
-        getpath = getattr(fcntl, "F_GETPATH", 50 if sys.platform == "darwin" else None)
-        if getpath is not None:
-            raw = fcntl.fcntl(descriptor, getpath, b"\0" * 1024)
-            return Path(os.fsdecode(raw.split(b"\0", 1)[0]))
-    except (ImportError, OSError):
-        pass
-    try:
-        return Path(os.readlink(f"/proc/self/fd/{descriptor}"))
-    except OSError:
-        return None
-
-
-def _check_output_target(
-    output_root: Path, descriptor: Any, opened: os.stat_result, audit_id: Any, created: List[os.stat_result]
-) -> Tuple[Any, str]:
-    physical_root = output_root.resolve(strict=True)
-    if guarded_roots(physical_root):
-        return None, "The dravux-audits path resolves inside guarded Dravux files. Nothing was created."
-    child_descriptor = None
-    try:
-        if audit_id is None:
-            physical_target = physical_root
-        else:
-            try:
-                target_status = os.stat(audit_id, dir_fd=descriptor, follow_symlinks=False)
-            except FileNotFoundError:
-                try:
-                    os.mkdir(audit_id, mode=0o755, dir_fd=descriptor)
-                except FileExistsError:
-                    return None, "The audit path appeared during creation. Nothing was created."
-                target_status = os.stat(audit_id, dir_fd=descriptor, follow_symlinks=False)
-                created.append(target_status)
-            if stat.S_ISLNK(target_status.st_mode) or not stat.S_ISDIR(target_status.st_mode):
-                return None, "The audit path is not a physical directory. Nothing was created."
-            child_descriptor, child_opened = _open_stable_directory(Path(audit_id), descriptor)
-            if (target_status.st_dev, target_status.st_ino) != (child_opened.st_dev, child_opened.st_ino):
-                return None, "The audit path changed during creation. Nothing was created."
-            physical_target = (physical_root / audit_id).resolve(strict=True)
-            current = physical_target.stat()
-            if (target_status.st_dev, target_status.st_ino) != (current.st_dev, current.st_ino):
-                return None, "The audit path changed during creation. Nothing was created."
-        # A rename of the root after the guard check must not redirect the returned path.
-        for path in (output_root, physical_root):
-            current_root = os.stat(str(path), follow_symlinks=False)
-            if (opened.st_dev, opened.st_ino) != (current_root.st_dev, current_root.st_ino):
-                return None, "The dravux-audits path changed during creation. Nothing was created."
-        # Matching names can hide a moved ancestor; ask the kernel about both held directories.
-        held = _descriptor_path(descriptor)
-        held_child = _descriptor_path(child_descriptor) if child_descriptor is not None else held
-        if held is None or held_child is None:
-            return None, "The kernel could not report the held audit folder's location. Nothing was created."
-        if guarded_roots(held) or guarded_roots(held_child) or guarded_roots(physical_target):
-            return None, "The audit path resolves inside guarded Dravux files. Nothing was created."
-        for path in (physical_target, held, held_child):
-            _validate_output_path_text(str(path))
-        return physical_target, ""
-    finally:
-        if child_descriptor is not None:
-            os.close(child_descriptor)
-
-
-def _prepare_output_target(parent: Path, audit_id: Any) -> Tuple[Any, str]:
-    """Create through a held directory descriptor so a raced symlink cannot redirect writes."""
-    if os.name != "posix" or not all(getattr(os, flag, 0) for flag in ("O_DIRECTORY", "O_NOFOLLOW")) or not all(
-        function in os.supports_dir_fd for function in (os.open, os.stat, os.mkdir, os.rmdir)
-    ):
-        return None, "Safe output directory creation requires POSIX directory-descriptor support. Nothing was created."
-    output_root = parent / OUTPUT_DIR_NAME
-    created_root = None
-    parent_descriptor = None
-    descriptor = None
-    created: List[os.stat_result] = []
-    physical_target = None
-    problem = ""
-    try:
-        parent_descriptor, _ = _open_stable_directory(parent)
-        try:
-            root_status = os.stat(OUTPUT_DIR_NAME, dir_fd=parent_descriptor, follow_symlinks=False)
-        except FileNotFoundError:
-            try:
-                os.mkdir(OUTPUT_DIR_NAME, mode=0o755, dir_fd=parent_descriptor)
-            except FileExistsError:
-                return None, "The dravux-audits path appeared during creation. Nothing was created."
-            root_status = os.stat(OUTPUT_DIR_NAME, dir_fd=parent_descriptor, follow_symlinks=False)
-            created_root = root_status
-        if stat.S_ISLNK(root_status.st_mode) or not stat.S_ISDIR(root_status.st_mode):
-            return None, "The dravux-audits path is not a physical directory. Nothing was created."
-
-        descriptor, opened = _open_stable_directory(Path(OUTPUT_DIR_NAME), parent_descriptor)
-        if created_root is not None and (
-            opened.st_dev, opened.st_ino
-        ) != (created_root.st_dev, created_root.st_ino):
-            raise OSError("the dravux-audits path changed during creation")
-        physical_target, problem = _check_output_target(output_root, descriptor, opened, audit_id, created)
-    except (OSError, RuntimeError, ValueError, NotImplementedError) as exc:
-        problem = f"The audit folder could not be created safely: {_quoted(exc)}. Nothing was created."
-    finally:
-        if problem and created:
-            problem = _remove_created_directory(descriptor, audit_id, created[0], problem)
-        if problem and created_root is not None:
-            problem = _remove_created_directory(parent_descriptor, OUTPUT_DIR_NAME, created_root, problem)
-        if descriptor is not None:
-            os.close(descriptor)
-        if parent_descriptor is not None:
-            os.close(parent_descriptor)
-    return physical_target, problem
-
-
-def _validate_output_path_text(value: str) -> None:
-    # Text mode prints the path on its own line; controls can misrepresent the destination.
-    for character in value:
-        category = unicodedata.category(character)
-        if category in ("Cc", "Cs", "Zl", "Zp") or character in (
-            "\u061c\u200e\u200f\u202a\u202b\u202c\u202d\u202e"
-            "\u2066\u2067\u2068\u2069\ufeff"
-        ):
-            codepoint = f"U+{ord(character):04X}"
-            if category == "Cs":
-                raise ValueError(f"The folder name is not valid UTF-8: contains {codepoint}")
-            raise ValueError(
-                f"The folder path contains {codepoint}, a line break, tab, or invisible control "
-                "or text-direction character. Choose a folder with a plain name"
-            )
 
 
 def resolve_output_dir(
@@ -1130,9 +959,9 @@ def resolve_output_dir(
 
     try:
         raw_base = str(base if base is not None else Path.cwd())
-        _validate_output_path_text(raw_base)
+        validate_path_text(raw_base)
         resolved = Path(raw_base).expanduser().resolve()
-        _validate_output_path_text(str(resolved))
+        validate_path_text(str(resolved))
     except (OSError, RuntimeError, ValueError) as exc:
         result.update(
             status="INVALID",
@@ -1187,7 +1016,7 @@ def resolve_output_dir(
         )
         return result
 
-    prepared, problem = _prepare_output_target(parent, audit_id)
+    prepared, problem = system_ops().prepare_output_target(parent, audit_id)
     if prepared is None:
         result.update(
             status="REFUSED",
@@ -1287,8 +1116,13 @@ def _print_run(result: Dict[str, Any], json_output: bool) -> None:
                 else f"did not complete (failure stage: {receipt['execution_failure_stage']})"
             )
             print(f"Execution: {state}")
-    remaining = ", ".join(receipt["manual_checks_remaining"]) or "none"
-    print(f"Manual checks remaining: {_receipt_text(remaining)}")
+    remaining = "; ".join(f"{item['label']} [{item['id']}]" for item in receipt["manual_checks_remaining_details"])
+    print(f"Manual checks remaining: {_receipt_text(remaining or 'none')}")
+    if receipt["manual_checks_excluded"]:
+        excluded = "; ".join(f"{manual_check_label(item)} [{item}]" for item in receipt["manual_checks_excluded"])
+        print(f"Manual checks excluded from scope: {_receipt_text(excluded)}")
+    for line in roundtable_lines(receipt["roundtable"]):
+        print(_receipt_text(line))
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -1366,4 +1200,6 @@ def main(argv: List[str] = None) -> int:
 
 
 if __name__ == "__main__":
+    # A legacy Windows code page cannot encode every target name; escape those characters instead of failing.
+    sys.stdout.reconfigure(errors="backslashreplace")
     sys.exit(main())

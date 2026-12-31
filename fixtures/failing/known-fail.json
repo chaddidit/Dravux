@@ -1,6 +1,6 @@
 {
   "$schema": "../../schemas/dravux-report.schema.json",
-  "contract_version": "0.2.0",
+  "contract_version": "2.0.0",
   "audit_id": "DRV-KNOWN-FAIL-001",
   "target": {
     "name": "Synthetic low-contrast call-to-action",
@@ -11,7 +11,7 @@
   "scope": {
     "included": ["normal-size button text contrast"],
     "excluded": ["other component states"],
-    "required_manual_checks": ["state-coverage"],
+    "required_manual_checks": ["contrast-and-color-use"],
     "manual_checks_completed": [],
     "applicability_reason": null
   },
@@ -26,6 +26,7 @@
         "name": "Web Content Accessibility Guidelines",
         "version": "2.2",
         "success_criterion": "1.4.3 Contrast (Minimum)",
+        "level": "AA",
         "url": "https://www.w3.org/TR/WCAG22/#contrast-minimum"
       },
       "classification": "NORMATIVE",
@@ -69,7 +70,7 @@
   "run": {
     "started_at": "2026-07-16T14:03:00Z",
     "completed_at": "2026-07-16T14:03:01Z",
-    "tooling": ["Dravux contrast calculation 1.0.4"],
+    "tooling": ["Dravux contrast calculation"],
     "environment": "Synthetic offline fixture"
   }
 }

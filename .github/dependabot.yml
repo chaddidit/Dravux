@@ -1,0 +1,8 @@
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directories:
+      - "/"
+      - "/demos/github/.github/workflows"
+    schedule:
+      interval: weekly

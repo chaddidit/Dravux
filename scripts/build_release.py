@@ -7,6 +7,7 @@ import json
 import os
 import re
 import stat
+import sys
 import unicodedata
 import zipfile
 from pathlib import Path
@@ -16,12 +17,34 @@ ROOT = Path(__file__).resolve().parents[1]
 FIXED_TIME = (2026, 7, 20, 0, 0, 0)
 MANIFEST = ROOT / "RELEASE_MANIFEST.json"
 SKILL = ROOT / "plugins" / "dravux" / "skills" / "dravux"
+sys.dont_write_bytecode = True
+sys.path.insert(0, str(SKILL / "scripts"))
+
+from dravux_versions import PREFLIGHT_VERSION, REPORT_CONTRACT_VERSION, RUN_CONTRACT_VERSION  # noqa: E402
+
+
 # Operating-system metadata that Finder/Explorer create beside real files. Release
 # archives contain zero such entries, at any depth.
 OS_METADATA_NAMES = {".DS_Store", ".AppleDouble", "__MACOSX", "Thumbs.db", "desktop.ini"}
-EXCLUDED_PARTS = {".git", "__pycache__", "out", "build", "dist", "dist-release", "node_modules"} | OS_METADATA_NAMES
+EXCLUDED_PARTS = {
+    ".cursor", ".git", "__pycache__", "out", "build", "dist", "dist-release", "node_modules"
+} | OS_METADATA_NAMES
 SEMVER = re.compile(r"^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$")
-RUN_CONTRACT_PATTERN = re.compile(r'^RUN_CONTRACT_VERSION\s*=\s*"([^"]+)"', re.MULTILINE)
+CONTRACT_VERSIONS = {
+    "report_contract_version": REPORT_CONTRACT_VERSION,
+    "preflight_contract_version": PREFLIGHT_VERSION,
+    "operational_contract_version": RUN_CONTRACT_VERSION,
+}
+# Windows has no executable bit to read, so the release modes are declared here as well.
+EXECUTABLE_FILES = frozenset({
+    "bin/dravux.js",
+    "demos/github/reset_demo.py",
+    "scripts/audit_demo_html.py",
+    "scripts/build_release.py",
+    "scripts/validate_report.py",
+    "scripts/verify_distribution.py",
+    "verify-release.sh",
+})
 INSTALLER_PROJECTIONS = (
     ("INSTALLERS/Claude-Chat-Cowork/dravux.zip", "dravux.zip"),
     ("INSTALLERS/Codex-ChatGPT/Dravux-OpenAI-Plugin-Source.zip", "Dravux-OpenAI-Plugin-Source.zip"),
@@ -41,7 +64,9 @@ SHIPPED_FILES = (
     ".github/ISSUE_TEMPLATE/config.yml",
     ".github/ISSUE_TEMPLATE/docs.yml",
     ".github/ISSUE_TEMPLATE/feature.yml",
+    ".github/dependabot.yml",
     ".github/workflows/ci.yml",
+    ".github/workflows/publish-npm.yml",
     ".gitignore",
     "CHANGELOG.md",
     "INSTALLERS/Claude-Chat-Cowork/README.md",
@@ -53,13 +78,9 @@ SHIPPED_FILES = (
     "START_HERE.md",
     "THIRD_PARTY_NOTICES.md",
     "VERSION",
-    "adapters/chatgpt/README.md",
-    "adapters/claude/README.md",
-    "adapters/codex/README.md",
     "adapters/github-copilot/README.md",
     "adapters/github-copilot/copilot-instructions.md",
     "bin/dravux.js",
-    "config/local-paths.example.json",
     "demos/github/.github/copilot-instructions.md",
     "demos/github/.github/pull_request_template.md",
     "demos/github/.github/workflows/dravux-demo.yml",
@@ -87,11 +108,8 @@ SHIPPED_FILES = (
     "docs/capabilities.md",
     "docs/cli-reference.md",
     "docs/install.md",
-    "docs/manual-verification-checklist.md",
     "docs/portability.md",
-    "docs/quickstart.md",
     "docs/release-checklist.md",
-    "docs/tracked-work.md",
     "docs/troubleshooting.md",
     "fixtures/ambiguous/advisory-only.json",
     "fixtures/ambiguous/ambiguous-evidence.json",
@@ -110,6 +128,7 @@ SHIPPED_FILES = (
     "fixtures/hostile/invalid-semver.invalid.json",
     "fixtures/hostile/invalid-timestamp.invalid.json",
     "fixtures/hostile/invalid-uri.invalid.json",
+    "fixtures/hostile/legacy-0.2.0.invalid.json",
     "fixtures/hostile/malformed-output.invalid.json",
     "fixtures/hostile/pass-with-pending-manual.invalid.json",
     "fixtures/hostile/prompt-injection.json",
@@ -130,7 +149,6 @@ SHIPPED_FILES = (
     "fixtures/passing/automation-pass-manual-incomplete.json",
     "fixtures/passing/false-positive-resistance.json",
     "fixtures/passing/known-pass.json",
-    "install.sh",
     "package.json",
     "plugins/dravux/.claude-plugin/plugin.json",
     "plugins/dravux/.codex-plugin/plugin.json",
@@ -139,6 +157,7 @@ SHIPPED_FILES = (
     "plugins/dravux/skills/dravux/LICENSE",
     "plugins/dravux/skills/dravux/SKILL.md",
     "plugins/dravux/skills/dravux/THIRD_PARTY_NOTICES.md",
+    "plugins/dravux/skills/dravux/VERSION",
     "plugins/dravux/skills/dravux/agents/openai.yaml",
     "plugins/dravux/skills/dravux/assets/preflight-template.json",
     "plugins/dravux/skills/dravux/assets/report-template.json",
@@ -147,10 +166,9 @@ SHIPPED_FILES = (
     "plugins/dravux/skills/dravux/fixtures/passing/known-pass.json",
     "plugins/dravux/skills/dravux/references/capability-matrix.md",
     "plugins/dravux/skills/dravux/references/execution-gates.md",
-    "plugins/dravux/skills/dravux/references/github-evidence.md",
     "plugins/dravux/skills/dravux/references/input-capabilities.md",
+    "plugins/dravux/skills/dravux/references/live-url-and-github.md",
     "plugins/dravux/skills/dravux/references/manual-checks.md",
-    "plugins/dravux/skills/dravux/references/surface-modes.md",
     "plugins/dravux/skills/dravux/references/verdict-and-evidence.md",
     "plugins/dravux/skills/dravux/references/wcag-2.2-map.md",
     "plugins/dravux/skills/dravux/schemas/dravux-preflight.schema.json",
@@ -158,33 +176,39 @@ SHIPPED_FILES = (
     "plugins/dravux/skills/dravux/schemas/dravux-run.schema.json",
     "plugins/dravux/skills/dravux/schemas/finding.schema.json",
     "plugins/dravux/skills/dravux/scripts/dravux_contract.py",
+    "plugins/dravux/skills/dravux/scripts/dravux_fs.py",
+    "plugins/dravux/skills/dravux/scripts/dravux_probe.py",
+    "plugins/dravux/skills/dravux/scripts/dravux_roundtable.py",
     "plugins/dravux/skills/dravux/scripts/dravux_run.py",
+    "plugins/dravux/skills/dravux/scripts/dravux_versions.py",
     "schemas/dravux-preflight.schema.json",
     "schemas/dravux-report.schema.json",
     "schemas/dravux-run.schema.json",
     "schemas/finding.schema.json",
     "scripts/audit_demo_html.py",
     "scripts/build_release.py",
-    "scripts/install_safety.py",
-    "scripts/run_tests.py",
+    "scripts/dravux_installer.py",
+    "scripts/export_site_facts.py",
+    "scripts/make_agent_litmus_kit.py",
+    "scripts/sync_version.py",
     "scripts/validate_report.py",
     "scripts/verify_distribution.py",
+    "scripts/verify_release.py",
     "tests/test_contract.py",
     "tests/test_demos.py",
     "tests/test_distribution.py",
-    "tests/test_installer_104.py",
-    "tests/test_installer_binding.py",
+    "tests/test_installer.py",
+    "tests/test_launcher.py",
     "tests/test_live_site.py",
-    "tests/test_npx.py",
     "tests/test_operational.py",
     "tests/test_output_dir_hardening.py",
     "tests/test_package.py",
-    "tests/test_packaging_104.py",
-    "tests/test_release_104.py",
+    "tests/test_packaging.py",
+    "tests/test_probe.py",
+    "tests/test_release_tools.py",
+    "tests/test_roundtable.py",
     "tests/test_skill_portability.py",
-    "tests/test_validator_104.py",
-    "tests/test_validator_text.py",
-    "verify-install.sh",
+    "tests/test_validator.py",
     "verify-release.sh",
 )
 
@@ -196,13 +220,9 @@ def package_version():
     return value
 
 
-def run_contract_version():
-    """Read the shipped operational contract version from its single source of truth."""
-    text = (SKILL / "scripts" / "dravux_run.py").read_text(encoding="utf-8")
-    match = RUN_CONTRACT_PATTERN.search(text)
-    if match is None:
-        raise SystemExit("dravux_run.py does not declare RUN_CONTRACT_VERSION")
-    return match.group(1)
+def release_asset_names(version):
+    """Every file this build writes for the GitHub release. The npm tarball is not one; npm serves it."""
+    return (f"Dravux-{version}.zip", *(name for _, name in INSTALLER_PROJECTIONS), "SHA256SUMS.txt")
 
 
 def sha256(path):
@@ -210,8 +230,12 @@ def sha256(path):
 
 
 def canonical_mode(path):
-    """Release mode independent of the builder's umask; git tracks only the executable bit."""
-    return 0o755 if path.stat().st_mode & stat.S_IXUSR else 0o644
+    """Release mode independent of the umask; git tracks only the executable bit."""
+    if os.name == "nt":
+        executable = path.relative_to(ROOT).as_posix() in EXECUTABLE_FILES
+    else:
+        executable = path.stat().st_mode & stat.S_IXUSR
+    return 0o755 if executable else 0o644
 
 
 def should_exclude(relative):
@@ -321,14 +345,12 @@ def write_manifest(version, files=None):
     payload = {
         "package": "dravux",
         "package_version": version,
-        "report_contract_version": "0.2.0",
-        "preflight_contract_version": "1.0.0",
-        "operational_contract_version": run_contract_version(),
+        **CONTRACT_VERSIONS,
         "archive_root": f"Dravux-{version}",
         "manifest_self_excluded": True,
         "files": entries,
     }
-    MANIFEST.write_text(json.dumps(payload, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+    MANIFEST.write_text(json.dumps(payload, indent=2, sort_keys=True) + "\n", encoding="utf-8", newline="\n")
 
 
 def write_member(archive, archive_root, relative, payload, mode):
@@ -410,7 +432,7 @@ def main():
     lines.extend(
         f"{hashlib.sha256(payload).hexdigest()}  {archive_root}/{member}" for member, payload in injected
     )
-    (output / "SHA256SUMS.txt").write_text("\n".join(lines) + "\n", encoding="utf-8")
+    (output / "SHA256SUMS.txt").write_text("\n".join(lines) + "\n", encoding="utf-8", newline="\n")
     for path in archives:
         print(f"BUILT: {path}")
         print(f"SHA-256: {sha256(path)}")

@@ -1,6 +1,6 @@
 {
   "name": "dravux",
-  "version": "1.0.4",
+  "version": "2.0.0",
   "description": "Install and verify the portable Dravux accessibility-audit skill.",
   "license": "MIT",
   "repository": {
@@ -12,9 +12,7 @@
   },
   "files": [
     "bin/dravux.js",
-    "install.sh",
-    "verify-install.sh",
-    "scripts/install_safety.py",
+    "scripts/dravux_installer.py",
     "VERSION",
     "THIRD_PARTY_NOTICES.md",
     "SECURITY.md",
@@ -22,6 +20,6 @@
     "plugins/dravux/skills/dravux/"
   ],
   "engines": {
-    "node": ">=18"
+    "node": ">=20"
   }
 }

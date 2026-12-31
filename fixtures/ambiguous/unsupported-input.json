@@ -1,6 +1,6 @@
 {
   "$schema": "../../schemas/dravux-report.schema.json",
-  "contract_version": "0.2.0",
+  "contract_version": "2.0.0",
   "audit_id": "DRV-UNSUPPORTED-001",
   "target": {
     "name": "Opaque proprietary binary design file",
@@ -35,7 +35,7 @@
   "run": {
     "started_at": "2026-07-16T14:06:00Z",
     "completed_at": "2026-07-16T14:06:01Z",
-    "tooling": ["Dravux capability check 1.0.4"],
+    "tooling": ["Dravux capability check"],
     "environment": "Synthetic unsupported-input fixture"
   }
 }
