@@ -814,8 +814,8 @@
     {
       "mode": "0755",
       "path": "scripts/verify_distribution.py",
-      "sha256": "f2e7711166ad358357380b4491a6112cac72556f7cd5ee4f1d20a31a9a983799",
-      "size": 33616
+      "sha256": "ab99178e16183ee06b6f966bc77135323ad44d163dbc4fef9c96367a04bbbae2",
+      "size": 33649
     },
     {
       "mode": "0644",
@@ -838,8 +838,8 @@
     {
       "mode": "0644",
       "path": "tests/test_distribution.py",
-      "sha256": "e699907a9cd75871ad7d9a782461ec0b9184149761e77e3a363d103a1e6a5652",
-      "size": 50684
+      "sha256": "24c948105cdcd7272343966a10e9006c10bc45c4af6eea0415b6ec9a41fd15e9",
+      "size": 50976
     },
     {
       "mode": "0644",
@@ -862,8 +862,8 @@
     {
       "mode": "0644",
       "path": "tests/test_operational.py",
-      "sha256": "bb46491b743c184b7eb752ddb18029f199e9afa086d287c38d61c6cacd61a74e",
-      "size": 69734
+      "sha256": "950c3088c219d2119cbca5eddda05ce3269745bbe8dc1bfd171a56049789ede7",
+      "size": 70351
     },
     {
       "mode": "0644",

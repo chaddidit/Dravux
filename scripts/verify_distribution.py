@@ -572,10 +572,10 @@ def main():
             continue
         if is_os_metadata(relative):
             continue
-        require(not any(part in forbidden_names for part in relative.parts), f"excluded path present: {_quoted(relative)}")
-        require(not path.is_symlink(), f"symlink present: {_quoted(relative)}")
+        require(not any(part in forbidden_names for part in relative.parts), f"excluded path present: {_quoted(relative.as_posix())}")
+        require(not path.is_symlink(), f"symlink present: {_quoted(relative.as_posix())}")
         mode = path.lstat().st_mode
-        require(stat.S_ISDIR(mode) or stat.S_ISREG(mode), f"special file present: {_quoted(relative)}")
+        require(stat.S_ISDIR(mode) or stat.S_ISREG(mode), f"special file present: {_quoted(relative.as_posix())}")
 
     for path in release_paths():
         if path.suffix == ".json" and path.is_file() and not is_os_metadata(path.relative_to(ROOT)):

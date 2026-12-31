@@ -458,8 +458,11 @@ class DistributionTests(unittest.TestCase):
 
             tampered = base / "tampered.zip"
             shutil.copy2(clean, tampered)
+            info = zipfile.ZipInfo(f"Dravux-{VERSION}/docs/.DS_Store", date_time=(2026, 1, 1, 0, 0, 0))
+            info.create_system = 3
+            info.external_attr = 0o100644 << 16
             with zipfile.ZipFile(tampered, "a") as archive:
-                archive.writestr(f"Dravux-{VERSION}/docs/.DS_Store", b"finder metadata")
+                archive.writestr(info, b"finder metadata")
             rejected = subprocess.run(
                 [sys.executable, "-B", str(tree / "scripts" / "verify_distribution.py"), str(tampered)],
                 cwd=tree,
@@ -480,6 +483,7 @@ class DistributionTests(unittest.TestCase):
             self.assertIn("release manifest path set differs", output)
             self.assertIn("docs/leftover-notes.md", output)
 
+    @unittest.skipIf(os.name == "nt", "Windows forbids control characters in filenames")
     def test_hostile_tree_path_cannot_forge_verifier_lines(self):
         with tempfile.TemporaryDirectory() as tmp:
             tree = self.build_verifiable_tree(Path(tmp))
@@ -911,7 +915,7 @@ class DistributionTests(unittest.TestCase):
             data[payload_offset] ^= 1
             crc.write_bytes(data)
 
-            malformed = base / "bad\nPASS-forged.zip"
+            malformed = base / ("bad-malformed.zip" if os.name == "nt" else "bad\nPASS-forged.zip")
             malformed.write_bytes(b"not a zip")
 
             for path, expected in (

@@ -1130,6 +1130,7 @@ class OutputDirectoryContractTests(unittest.TestCase):
             self.assertTrue(Path(result["output_dir"]).is_dir())
             self.assertEqual(sorted(path.name for path in installed.rglob("dravux-audits")), [])
 
+    @unittest.skipIf(os.name == "nt", "POSIX dir_fd behavior; test_installer.py covers the Windows adapter")
     def test_output_creation_refuses_missing_directory_descriptor_support(self):
         with tempfile.TemporaryDirectory() as tmp:
             with mock.patch("os.supports_dir_fd", set()):
@@ -1148,7 +1149,7 @@ class OutputDirectoryContractTests(unittest.TestCase):
             proc = self.output_dir_cli(["--base", str(installed), "--strict"])
             self.assertEqual(proc.returncode, OUTPUT_DIR_REFUSED_EXIT)
             self.assertEqual(proc.stdout, "")
-            self.assertIn(str(installed), proc.stderr)
+            self.assertIn(json.dumps(str(installed)), proc.stderr)
             self.assertIn("Nothing was created.", proc.stderr)
             self.assertNotIn("Traceback", proc.stderr)
             self.assertEqual(sorted(str(path) for path in workspace.rglob("*")), before)
@@ -1174,6 +1175,7 @@ class OutputDirectoryContractTests(unittest.TestCase):
             self.assertEqual(result["exit_code"], OUTPUT_DIR_REFUSED_EXIT)
             self.assertEqual(sorted(redirected.iterdir()), before)
 
+    @unittest.skipIf(os.name == "nt", "POSIX dir_fd behavior; test_installer.py covers the Windows adapter")
     def test_raced_output_symlink_is_refused_without_redirected_write(self):
         with tempfile.TemporaryDirectory() as tmp:
             workspace = Path(tmp).resolve()
@@ -1226,17 +1228,21 @@ class OutputDirectoryContractTests(unittest.TestCase):
             for name in (f"prefix\n{guarded}", "tab\there", "bidi\u202eevil", "sep\u2028line"):
                 with self.subTest(name=name):
                     base = workspace / name
-                    base.mkdir(parents=True)
+                    can_create = os.name != "nt" or not any(ord(ch) < 0x20 for ch in name)
+                    if can_create:
+                        base.mkdir(parents=True)
                     result = resolve_output_dir(base, None, False)
                     self.assertEqual(result["status"], "INVALID")
                     self.assertEqual(result["exit_code"], 2)
                     self.assertIsNone(result["output_dir"])
-                    self.assertEqual(sorted(path.name for path in base.iterdir()), [])
+                    if can_create:
+                        self.assertEqual(sorted(path.name for path in base.iterdir()), [])
             proc = self.output_dir_cli(["--base", str(workspace / f"prefix\n{guarded}")])
             self.assertEqual(proc.returncode, 2)
             self.assertEqual(proc.stdout, "")
             self.assertEqual(sorted(path.name for path in guarded.iterdir()), ["SKILL.md"])
 
+    @unittest.skipIf(os.name == "nt", "POSIX dir_fd behavior; test_installer.py covers the Windows adapter")
     def test_output_root_renamed_into_guarded_tree_during_child_creation_is_undone(self):
         with tempfile.TemporaryDirectory() as tmp:
             workspace = Path(tmp).resolve()
@@ -1261,6 +1267,7 @@ class OutputDirectoryContractTests(unittest.TestCase):
             self.assertEqual(sorted((guarded / "moved").iterdir()), [])
             self.assertEqual(sorted((workspace / "dravux-audits").iterdir()), [])
 
+    @unittest.skipIf(os.name == "nt", "POSIX dir_fd behavior; test_installer.py covers the Windows adapter")
     def test_ancestor_swapped_for_symlink_into_guarded_tree_during_creation_is_undone(self):
         with tempfile.TemporaryDirectory() as tmp:
             workspace = Path(tmp).resolve()
